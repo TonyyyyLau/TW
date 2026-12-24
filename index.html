@@ -564,6 +564,32 @@
   .attach-col .attach-toggle .at-state{margin-left:auto;flex:0 0 auto;
     font-size:11px;font-weight:800;letter-spacing:.16em;color:#6f8f83}
   .attach-col .attach-toggle.on .at-state{color:#7dff9a}
+  /* v6.41 gunsmith category rows + option cards (radar green) */
+  .attach-cat{margin-bottom:12px}
+  .attach-cat-name{color:#39FF88;font-size:12px;font-weight:800;
+    letter-spacing:.22em;margin:0 0 6px 2px;
+    text-shadow:0 0 8px rgba(0,255,102,.45)}
+  .attach-opts{display:flex;flex-wrap:wrap;gap:8px}
+  .attach-opt{flex:1 1 42%;min-width:128px;min-height:52px;cursor:pointer;
+    display:flex;align-items:center;gap:8px;padding:7px 9px;
+    background:rgba(10,22,14,.85);color:#cfe8d8;font-family:inherit;
+    border:1px solid rgba(0,255,102,.22);
+    clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px));
+    -webkit-tap-highlight-color:transparent;touch-action:manipulation}
+  .attach-opt svg{flex:0 0 30px;width:30px;height:30px}
+  .attach-opt-name{font-size:13px;font-weight:700;letter-spacing:.06em;
+    text-align:left;line-height:1.25}
+  .attach-opt-delta{margin-left:auto;font-size:11.5px;font-weight:800;
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;color:#6f8f83}
+  .attach-opt-delta.up{color:#39FF88}
+  .attach-opt-delta.down{color:#FF3B30}
+  .attach-opt-delta.on{color:#00FF66}
+  .attach-opt.on{border-color:#00FF66;color:#eafff1;
+    background:rgba(0,60,30,.55);
+    box-shadow:0 0 12px rgba(0,255,102,.35),inset 0 0 18px rgba(0,255,102,.12)}
+  .attach-opt:active{transform:scale(.98)}
+  .attach-opt:disabled{opacity:.35;cursor:default}
   /* settings panel embedded in the settings tab: same DOM node the
      pause overlay uses (game.js moves it), unboxed + page-scrolls */
   #settings-slot #settings-panel{width:100%;max-height:none;overflow:visible;
@@ -1268,11 +1294,7 @@
       </div>
       <div>
         <div class="sec-label" style="margin-top:2px">戰術配件 ATTACHMENTS（每把槍獨立配置 · 目前：<span id="attach-gun-name">—</span>）</div>
-        <div class="attach-col">
-          <div class="attach-toggle" data-attach="holo" role="button" aria-label="全息紅點瞄準鏡開關"><svg viewBox="0 0 48 48" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8h22l2 20H11z" stroke="#7dff9a" fill="rgba(125,255,154,.14)"/><path d="M16 12h16l1.2 12H14.8z" stroke="#f2f7f9"/><circle cx="24" cy="18" r="2.2" fill="#ff5040" stroke="none"/><path d="M24 12v3M24 21v3M18 18h3M27 18h3" stroke="#f2f7f9" stroke-width="1.6"/><path d="M18 28v5M30 28v5M12 36h24M15 40h18" stroke="#7dff9a"/><circle cx="36" cy="13" r="2.4" stroke="#f2f7f9"/></svg><span><span class="at-name">全息紅點瞄準鏡</span><small>霧面黑鋁殼 · 紅鍍膜 · 快速開鏡</small></span><span class="at-state">OFF</span></div>
-          <div class="attach-toggle" data-attach="peq" role="button" aria-label="PEQ 戰術激光盒開關"><svg viewBox="0 0 48 48" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16h20l4 4v10H12l-4-4z" stroke="#7dff9a" fill="rgba(125,255,154,.14)"/><path d="M8 21h24M14 16v-4h9v4" stroke="#f2f7f9"/><circle cx="27" cy="25" r="2.6" stroke="#f2f7f9"/><path d="M32 25h13" stroke="#ff5040" stroke-width="2"/><circle cx="45" cy="25" r="1.8" fill="#ff5040" stroke="none"/><path d="M13 30v5M24 30v5M10 38h20" stroke="#7dff9a"/></svg><span><span class="at-name">PEQ 戰術激光盒</span><small>紅色雷射 · 按 T 傾斜瞄準</small></span><span class="at-state">OFF</span></div>
-          <div class="attach-toggle" data-attach="scope" role="button" aria-label="高倍狙擊鏡開關"><svg viewBox="0 0 48 48" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h7l3-3h20l3 3h7v8h-7l-3 3H14l-3-3H4z" stroke="#7dff9a" fill="rgba(125,255,154,.14)"/><circle cx="41" cy="24" r="3.4" stroke="#f2f7f9"/><circle cx="41" cy="24" r="1.4" fill="#7dff9a" stroke="none"/><path d="M21 17v-6h7v6M24.5 8v3" stroke="#f2f7f9"/><path d="M17 31v5M31 31v5M13 39h22" stroke="#7dff9a"/><path d="M8 21v6" stroke="#f2f7f9" stroke-width="1.6"/></svg><span><span class="at-name">高倍狙擊鏡</span><small>密位轉塔 · Killflash · 右鍵放大</small></span><span class="at-state">OFF</span></div>
-        </div>
+        <div class="attach-col" id="attach-col"></div>
         <div class="controls" style="margin-top:12px">配件即時裝上左側 3D 槍身，每把槍各自保存配置。拖動槍身可從任意角度檢查，鬆手後自動慢轉。</div>
       </div>
     </div>
@@ -1551,6 +1573,66 @@ attach_peq:['PEQ Laser Box','PEQ 戰術激光盒','PEQ 战术激光盒','PEQ-Las
 attach_peq_sub:['Red laser · press T for canted aim','紅色雷射 · 按 T 傾斜瞄準','红色雷射 · 按 T 倾斜瞄准','Roter Laser · T für verkantetes Zielen','Láser rojo · pulsa T para mira inclinada','赤レーザー · Tでカンテッド照準','레드 레이저 · T 키 기울여 조준','Laser rouge · T pour visée inclinée','Laser rosso · T per mira inclinata'],
 attach_scope:['High-Power Scope','高倍狙擊鏡','高倍狙击镜','Starkes Zielfernrohr','Mira de alta potencia','高倍率スコープ','고배율 스코프','Lunette puissante','Ottica ad alto ingrandimento'],
 attach_scope_sub:['Mil-dot turrets · Killflash · right-click to zoom','密位轉塔 · Killflash · 右鍵放大','密位转塔 · Killflash · 右键放大','Mil-Dot-Türme · Killflash · Rechtsklick zoomt','Torretas mil-dot · Killflash · clic derecho para zoom','ミルドットタレット · Killflash · 右クリックで拡大','밀닷 터렛 · Killflash · 우클릭 확대','Tourelles mil-dot · Killflash · clic droit pour zoomer','Torrette mil-dot · Killflash · tasto destro per zoom'],
+/* v6.41 gunsmith categories / options / summary shorts */
+att_cat_optic:['OPTIC','瞄準鏡','瞄准镜','VISIER','MIRA','サイト','조준경','VISÉE','OTTICA'],
+att_cat_laser:['LASER','雷射','激光','LASER','LÁSER','レーザー','레이저','LASER','LASER'],
+att_cat_underbarrel:['UNDERBARREL','下握把','下握把','UNTERGRIFF','EMPUÑADURA','アンダーバレル','언더배럴','POIGNÉE','IMPUGNATURA'],
+att_cat_stock:['STOCK','槍托','枪托','SCHAFT','CULATA','ストック','개머리판','CROSSE','CALCIO'],
+att_cat_barrel:['BARREL','槍管','枪管','LAUF','CAÑÓN','バレル','총열','CANON','CANNA'],
+att_cat_muzzle:['MUZZLE','槍口','枪口','MÜNDUNG','BOCA','マズル','총구','BOUCHE','VOLATA'],
+att_cat_magazine:['MAGAZINE','彈匣','弹匣','MAGAZIN','CARGADOR','マガジン','탄창','CHARGEUR','CARICATORE'],
+att_optic_iron:['Iron Sights','機械瞄具','机械瞄具','Kimme und Korn','Miras de hierro','アイアンサイト','기계식 조준기','Organes de visée','Mire metalliche'],
+att_optic_reddot:['Red Dot Sight','紅點瞄準鏡','红点瞄准镜','Rotpunktvisier','Mira de punto rojo','ドットサイト','도트 사이트','Viseur point rouge','Mirino red dot'],
+att_optic_holo:['Holographic Sight','全息紅點瞄準鏡','全息红点瞄准镜','Holografisches Visier','Mira holográfica','ホログラフィックサイト','홀로그래픽 조준경','Viseur holographique','Mirino olografico'],
+att_optic_scope2:['2x Scope','2倍瞄準鏡','2倍瞄准镜','2x-Zielfernrohr','Mira 2x','2倍スコープ','2배 조준경','Lunette 2x','Ottica 2x'],
+att_optic_scope34:['3.4x Scope','3.4倍瞄準鏡','3.4倍瞄准镜','3,4x-Zielfernrohr','Mira 3.4x','3.4倍スコープ','3.4배 조준경','Lunette 3,4x','Ottica 3.4x'],
+att_optic_sniper:['Sniper Scope 5x','狙擊高倍鏡','狙击高倍镜','Scharfschützenvisier 5x','Mira de francotirador 5x','スナイパースコープ5x','저격 조준경 5x','Lunette de précision 5x','Ottica da cecchino 5x'],
+att_laser_none:['No Laser','無雷射','无激光','Kein Laser','Sin láser','レーザーなし','레이저 없음','Sans laser','Nessun laser'],
+att_laser_red:['Red Laser','紅色雷射','红色激光','Roter Laser','Láser rojo','レッドレーザー','레드 레이저','Laser rouge','Laser rosso'],
+att_laser_green:['Green Laser','綠色雷射','绿色激光','Grüner Laser','Láser verde','グリーンレーザー','그린 레이저','Laser vert','Laser verde'],
+att_laser_peq:['PEQ Laser Box','PEQ 戰術激光盒','PEQ 战术激光盒','PEQ-Laserbox','Caja láser PEQ','PEQレーザーボックス','PEQ 레이저 박스','Boîtier laser PEQ','Scatola laser PEQ'],
+att_underbarrel_none:['No Foregrip','無下握把','无下握把','Kein Vordergriff','Sin empuñadura','フォアグリップなし','전방 그립 없음','Sans poignée','Nessuna impugnatura'],
+att_underbarrel_vertical:['Vertical Grip','垂直握把','垂直握把','Vertikalgriff','Empuñadura vertical','バーティカルグリップ','수직 그립','Poignée verticale','Impugnatura verticale'],
+att_underbarrel_angled:['Angled Grip','斜角握把','斜角握把','Winkelgriff','Empuñadura angular','アングルドグリップ','앵글 그립','Poignée inclinée','Impugnatura angolata'],
+att_underbarrel_stubby:['Stubby Grip','短握把','短握把','Kurzgriff','Empuñadura corta','スタビーグリップ','짧은 그립','Poignée courte','Impugnatura corta'],
+att_underbarrel_handstop:['Hand Stop','手擋','手挡','Handstopp','Tope de mano','ハンドストップ','핸드스톱','Butée de main','Fermo mano'],
+att_stock_standard:['Standard Stock','標準槍托','标准枪托','Standardschaft','Culata estándar','標準ストック','표준 개머리판','Crosse standard','Calcio standard'],
+att_stock_light:['Light Stock','輕量槍托','轻量枪托','Leichter Schaft','Culata ligera','軽量ストック','경량 개머리판','Crosse légère','Calcio leggero'],
+att_stock_heavy:['Heavy Stock','重型槍托','重型枪托','Schwerer Schaft','Culata pesada','重量ストック','중량 개머리판','Crosse lourde','Calcio pesante'],
+att_stock_none:['No Stock','無槍托','无枪托','Kein Schaft','Sin culata','ストックなし','개머리판 없음','Sans crosse','Nessun calcio'],
+att_barrel_short:['Short Barrel','短槍管','短枪管','Kurzer Lauf','Cañón corto','ショートバレル','짧은 총열','Canon court','Canna corta'],
+att_barrel_standard:['Standard Barrel','標準槍管','标准枪管','Standardlauf','Cañón estándar','標準バレル','표준 총열','Canon standard','Canna standard'],
+att_barrel_long:['Long Barrel','長槍管','长枪管','Langer Lauf','Cañón largo','ロングバレル','긴 총열','Canon long','Canna lunga'],
+att_barrel_heavy:['Heavy Barrel','重槍管','重枪管','Schwerer Lauf','Cañón pesado','ヘビーバレル','중총열','Canon lourd','Canna pesante'],
+att_muzzle_none:['No Muzzle Device','無槍口裝置','无枪口装置','Kein Mündungsgerät','Sin dispositivo de boca','マズル装置なし','총구 장치 없음','Sans dispositif de bouche','Nessun dispositivo'],
+att_muzzle_suppressor:['Suppressor','消音器','消音器','Schalldämpfer','Supresor','サプレッサー','소음기','Silencieux','Silenziatore'],
+att_muzzle_brake:['Muzzle Brake','制退器','制退器','Mündungsbremse','Freno de boca','マズルブレーキ','머즐 브레이크','Frein de bouche','Freno di volata'],
+att_muzzle_flash:['Flash Hider','消焰器','消焰器','Mündungsfeuerdämpfer','Apagallamas','フラッシュハイダー','소염기','Cache-flamme','Spegnifiamma'],
+att_magazine_standard:['Standard Magazine','標準彈匣','标准弹匣','Standardmagazin','Cargador estándar','標準マガジン','표준 탄창','Chargeur standard','Caricatore standard'],
+att_magazine_extended:['Extended Magazine','擴容彈匣','扩容弹匣','Erweitertes Magazin','Cargador extendido','拡張マガジン','확장 탄창','Chargeur étendu','Caricatore esteso'],
+att_magazine_fast:['Fast Magazine','快速彈匣','快速弹匣','Schnellmagazin','Cargador rápido','クイックマガジン','신속 탄창','Chargeur rapide','Caricatore rapido'],
+att_s_reddot:['Red Dot','紅點','红点','Rotpunkt','Punto rojo','ドット','도트','Point rouge','Red dot'],
+att_s_scope2:['2x','2倍鏡','2倍镜','2x','2x','2倍','2배','2x','2x'],
+att_s_scope34:['3.4x','3.4倍鏡','3.4倍镜','3,4x','3.4x','3.4倍','3.4배','3,4x','3.4x'],
+att_s_sniper:['Sniper Scope','狙擊鏡','狙击镜','Scharfschützenvisier','Mira francotirador','スナイパースコープ','저격경','Lunette précision','Ottica cecchino'],
+att_s_laser_red:['Red Laser','紅雷射','红激光','Roter Laser','Láser rojo','赤レーザー','레드 레이저','Laser rouge','Laser rosso'],
+att_s_laser_green:['Green Laser','綠雷射','绿激光','Grüner Laser','Láser verde','緑レーザー','그린 레이저','Laser vert','Laser verde'],
+att_s_stock_light:['Light Stock','輕托','轻托','Leichter Schaft','Culata ligera','軽量ストック','경량 개머리판','Crosse légère','Calcio leggero'],
+att_s_stock_heavy:['Heavy Stock','重托','重托','Schwerer Schaft','Culata pesada','重量ストック','중량 개머리판','Crosse lourde','Calcio pesante'],
+att_s_stock_none:['No Stock','無托','无托','Kein Schaft','Sin culata','ストックなし','개머리판 없음','Sans crosse','Nessun calcio'],
+att_s_barrel_short:['Short Barrel','短管','短管','Kurzer Lauf','Cañón corto','ショート','짧은 총열','Canon court','Canna corta'],
+att_s_barrel_long:['Long Barrel','長管','长管','Langer Lauf','Cañón largo','ロング','긴 총열','Canon long','Canna lunga'],
+att_s_barrel_heavy:['Heavy Barrel','重管','重管','Schwerer Lauf','Cañón pesado','ヘビー','중총열','Canon lourd','Canna pesante'],
+att_s_muzzle_suppressor:['Suppressor','消音','消音','Schalldämpfer','Supresor','サプレッサー','소음기','Silencieux','Silenziatore'],
+att_s_muzzle_brake:['Brake','制退','制退','Bremse','Freno','ブレーキ','브레이크','Frein','Freno'],
+att_s_muzzle_flash:['Flash Hider','消焰','消焰','Feuerdämpfer','Apagallamas','ハイダー','소염기','Cache-flamme','Spegnifiamma'],
+att_s_magazine_extended:['Extended Mag','擴容匣','扩容匣','Erw. Magazin','Cargador ext.','拡張マガジン','확장 탄창','Chargeur étendu','Caricatore esteso'],
+att_s_magazine_fast:['Fast Mag','快速匣','快速匣','Schnellmagazin','Cargador rápido','クイックマガジン','신속 탄창','Chargeur rapide','Caricatore rapido'],
+stat_mobility:['MOBILITY','機動性 MOBILITY','机动性 MOBILITY','BEWEGLICHKEIT','MOVILIDAD','機動性','기동성','MOBILITÉ','MOBILITÀ'],
+stat_accuracy:['ACCURACY','精準度 ACCURACY','精准度 ACCURACY','PRÄZISION','PRECISIÓN','精度','정확도','PRÉCISION','PRECISIONE'],
+stat_range:['RANGE','射程 RANGE','射程 RANGE','REICHWEITE','ALCANCE','射程','사거리','PORTÉE','GITTATA'],
+stat_control:['CONTROL','控制力 CONTROL','控制力 CONTROL','KONTROLLE','CONTROL','制御','제어','CONTRÔLE','CONTROLLO'],
+stat_firepower:['FIREPOWER','火力 FIREPOWER','火力 FIREPOWER','FEUERKRAFT','POTENCIA','火力','화력','PUISSANCE','POTENZA'],
 gs_note2:['Attachments mount on the 3D weapon instantly and are saved per weapon. Drag to inspect from any angle; it slowly rotates when released.','配件即時裝上左側 3D 槍身，每把槍各自保存配置。拖動槍身可從任意角度檢查，鬆手後自動慢轉。','配件即时装上左侧 3D 枪身，每把枪各自保存配置。拖动枪身可从任意角度检查，松手后自动慢转。','Aufsätze erscheinen sofort an der 3D-Waffe und werden pro Waffe gespeichert. Ziehen zum Prüfen; nach Loslassen langsame Drehung.','Los accesorios se montan al instante en el arma 3D y se guardan por arma. Arrastra para inspeccionar; al soltar gira lentamente.','アタッチメントは即座に3D銃へ装着され銃ごとに保存。ドラッグで任意角度から確認、離すとゆっくり回転。','부착물은 3D 총기에 즉시 장착되고 총기별로 저장됩니다. 드래그해 각도를 확인하고 놓으면 천천히 회전합니다.','Les accessoires se montent instantanément sur l’arme 3D et sont sauvegardés par arme. Glissez pour inspecter ; rotation lente au relâchement.','Gli accessori si montano subito sull’arma 3D e si salvano per arma. Trascina per ispezionare; al rilascio ruota lentamente.'],
 drag_rotate:['Drag to rotate · scroll to zoom','拖動旋轉 · 滾輪縮放','拖动旋转 · 滚轮缩放','Ziehen: drehen · Scrollen: zoomen','Arrastra para girar · rueda para zoom','ドラッグで回転 · ホイールで拡大','드래그 회전 · 휠 확대','Glisser : pivoter · molette : zoom','Trascina per ruotare · rotella per zoom'],
 feel:['FEEL (tap to toggle)','打擊感 FEEL（點擊開關）','打击感 FEEL（点击开关）','GEFÜHL (tippen zum Umschalten)','SENSACIÓN (toca para alternar)','手応え（タップで切替）','타격감 (탭하여 전환)','SENSATIONS (toucher pour basculer)','SENSAZIONI (tocca per attivare)'],
@@ -1816,6 +1898,14 @@ const FRAG_KEYS=['shadow_force','polar_ghosts','cat_heavy_sniper','cat_rifle',
   'cat_sniper','cat_shotgun','cat_lmg','cat_smg','cat_pistol','cat_dmr',
   'cat_rifle_short','mode_bolt','mode_auto','mode_semi','stat_damage',
   'stat_rpm','stat_mag','attach_holo_short','attach_scope_short',
+  'att_underbarrel_vertical','att_underbarrel_angled',
+  'att_underbarrel_stubby','att_underbarrel_handstop',
+  'att_s_scope34','att_s_scope2','att_s_sniper','att_s_reddot',
+  'att_s_laser_red','att_s_laser_green','att_s_stock_light',
+  'att_s_stock_heavy','att_s_stock_none','att_s_barrel_short',
+  'att_s_barrel_long','att_s_barrel_heavy','att_s_muzzle_suppressor',
+  'att_s_muzzle_brake','att_s_muzzle_flash',
+  'att_s_magazine_extended','att_s_magazine_fast',
   'iron_sights','attachments_word','ghost','shadow','bind_grenade',
   'third_person','settings_sub','tab_settings','tab_multiplayer','tab_gunsmith',
   'tab_campaign','tab_characters','dmg_numbers','vibrate'];
@@ -5745,6 +5835,201 @@ TW.GUN_LAYOUT={
        vm:{x:0.22,y:-0.215,z:-0.54,adsZ:-0.38},guard:{gx:0.042,gy:0.01,gr:0.040}},
 };
 /* ============================================================
+   v6.41 attachment system (LAU gunsmith expansion): seven
+   categories per gun, each gun keeps its OWN config. Schema:
+   {optic,laser,underbarrel,stock,barrel,muzzle,magazine}
+   plus derived legacy booleans holo/peq/scope so every old
+   reader (ADS zoom, canted sight, laser visibility, campaign
+   {holo:true} calls) keeps working unchanged.
+   holo = optic is reddot|holo; scope = scope2|scope34|sniper;
+   peq = laser !== 'none'.
+   ============================================================ */
+TW.ATTACH_CATS=[
+  {id:'optic',      options:['iron','reddot','holo','scope2','scope34','sniper']},
+  {id:'laser',      options:['none','red','green','peq']},
+  {id:'underbarrel',options:['none','vertical','angled','stubby','handstop']},
+  {id:'stock',      options:['standard','light','heavy','none']},
+  {id:'barrel',     options:['short','standard','long','heavy']},
+  {id:'muzzle',     options:['none','suppressor','brake','flash']},
+  {id:'magazine',   options:['standard','extended','fast']},
+];
+/* per-gun fitment. Rules: pistols take no underbarrel and no
+   long/heavy barrel, stock is backstrap-or-bare; PF9/MPF7 take
+   no scope34/sniper (compact guns, rail too short); BRF takes
+   no reddot/holo (heavy .50, magnified glass only); PF9 bullpup
+   underbarrel is angled/handstop only (front grip ring is the
+   structure, a vertical grip would hang below the ring).
+   Every category keeps >=2 options except pistol underbarrel
+   (none only, by design). */
+TW.attachFit=function(gunId){
+  const id=TW.GUNS[gunId]?gunId:'ar',cls=TW.GUNS[id].cls;
+  const full={optic:['iron','reddot','holo','scope2','scope34','sniper'],
+    laser:['none','red','green','peq'],
+    underbarrel:['none','vertical','angled','stubby','handstop'],
+    stock:['standard','light','heavy','none'],
+    barrel:['short','standard','long','heavy'],
+    muzzle:['none','suppressor','brake','flash'],
+    magazine:['standard','extended','fast']};
+  if(cls==='pistol'){
+    full.optic=['iron','reddot','holo'];
+    full.underbarrel=['none'];
+    full.stock=['standard','none'];
+    full.barrel=['short','standard','long'];
+  }else if(id==='p90'||id==='mp7'){
+    full.optic=['iron','reddot','holo','scope2'];
+    if(id==='p90')full.underbarrel=['none','angled','handstop'];
+  }else if(id==='barrett'){
+    full.optic=['iron','scope2','scope34','sniper'];
+  }
+  return full;
+};
+/* muzzle device the base model already wears; choosing it with
+   a standard barrel keeps the original modelled device. */
+TW.ATTACH_BASE_MUZZLE={ar:'flash',smg:'none',dmr:'brake',pistol:'none',
+  ak:'brake',p90:'flash',mp7:'flash',p340:'none',barrett:'brake'};
+/* sensible per-gun defaults, mirroring the pre-v6.41 loadouts
+   (ar holo+peq, snipers scoped+peq, pistol bare iron). MPF7
+   defaults to the vertical grip its base model used to carry;
+   MF/KAF get a foregrip so the support hand reads COD-like. */
+TW.defaultAttach=function(gunId){
+  const id=TW.GUNS[gunId]?gunId:'ar';
+  const base={optic:'holo',laser:'none',underbarrel:'none',stock:'standard',
+    barrel:'standard',muzzle:TW.ATTACH_BASE_MUZZLE[id],magazine:'standard'};
+  if(id==='ar'){base.laser='peq';base.underbarrel='vertical';}
+  else if(id==='ak'){base.underbarrel='angled';}
+  else if(id==='mp7'){base.underbarrel='vertical';}
+  else if(id==='dmr'||id==='barrett'){base.optic='sniper';base.laser='peq';}
+  else if(id==='pistol'){base.optic='iron';}
+  return TW.normalizeAttach(id,base);
+};
+/* normalize any input into the full schema + legacy booleans.
+   - new-schema keys present: start from the gun default, overlay
+     valid values, clamp to fitment (illegal -> default/fit[0]).
+   - legacy-only {holo,peq,scope}: migrate faithfully so old
+     saves and campaign calls keep their exact old appearance
+     (scope -> sniper glass on sniper class, scope34 otherwise;
+     holo -> holo; neither -> iron; peq -> peq laser).
+   - empty/null/garbage: the gun default. */
+TW.normalizeAttach=function(gunId,raw){
+  const id=TW.GUNS[gunId]?gunId:'ar';
+  const fit=TW.attachFit(id);
+  const def={optic:'holo',laser:'none',underbarrel:'none',stock:'standard',
+    barrel:'standard',muzzle:TW.ATTACH_BASE_MUZZLE[id],magazine:'standard'};
+  if(id==='ar'){def.laser='peq';def.underbarrel='vertical';}
+  else if(id==='ak'){def.underbarrel='angled';}
+  else if(id==='mp7'){def.underbarrel='vertical';}
+  else if(id==='dmr'||id==='barrett'){def.optic='sniper';def.laser='peq';}
+  else if(id==='pistol'){def.optic='iron';}
+  const out=Object.assign({},def);
+  const r=(raw&&typeof raw==='object')?raw:{};
+  const hasNew=TW.ATTACH_CATS.some(c=>typeof r[c.id]==='string');
+  const hasLegacy=('holo'in r)||('peq'in r)||('scope'in r);
+  if(!hasNew&&hasLegacy){
+    out.optic=r.scope?(TW.GUNS[id].cls==='sniper'?'sniper':'scope34')
+             :r.holo?'holo':'iron';
+    out.laser=r.peq?'peq':'none';
+    out.underbarrel=(id==='mp7')?'vertical':'none';
+  }else{
+    for(const c of TW.ATTACH_CATS)
+      if(typeof r[c.id]==='string')out[c.id]=r[c.id];
+    if(typeof r.optic!=='string'&&hasLegacy)
+      out.optic=r.scope?(TW.GUNS[id].cls==='sniper'?'sniper':'scope34')
+               :r.holo?'holo':'iron';
+    if(typeof r.laser!=='string'&&hasLegacy)out.laser=r.peq?'peq':'none';
+  }
+  for(const c of TW.ATTACH_CATS){
+    if(fit[c.id].indexOf(out[c.id])<0)
+      out[c.id]=fit[c.id].indexOf(def[c.id])>=0?def[c.id]:fit[c.id][0];
+  }
+  out.holo=(out.optic==='reddot'||out.optic==='holo');
+  out.scope=(out.optic==='scope2'||out.optic==='scope34'||out.optic==='sniper');
+  out.peq=(out.laser!=='none');
+  return out;
+};
+/* stat deltas (gunsmith bars, roughly -10..+10 per part) and
+   gameplay multipliers around 1: adsTime/reloadTime/spread/
+   recoil <1 is better, falloff >1 pushes damage falloff out,
+   moveSpeed/rpm >1 is faster. magAdd = extra rounds. */
+const _ATTACH_STATS={
+  optic:{iron:   {d:{mobility:3,accuracy:-3,range:-2,control:1,firepower:0},
+                  m:{adsTime:0.92,spread:1.06}},
+         reddot: {d:{mobility:1,accuracy:3,range:0,control:1,firepower:0},
+                  m:{adsTime:0.97,spread:0.94}},
+         holo:   {d:{mobility:0,accuracy:4,range:1,control:1,firepower:0},
+                  m:{adsTime:1.0,spread:0.92}},
+         scope2: {d:{mobility:-2,accuracy:5,range:3,control:0,firepower:0},
+                  m:{adsTime:1.08,spread:0.88,falloff:1.05}},
+         scope34:{d:{mobility:-4,accuracy:6,range:5,control:-1,firepower:0},
+                  m:{adsTime:1.16,spread:0.84,falloff:1.10}},
+         sniper: {d:{mobility:-6,accuracy:7,range:8,control:-2,firepower:0},
+                  m:{adsTime:1.28,spread:0.78,falloff:1.16}}},
+  laser:{none: {d:{mobility:1,accuracy:0,range:0,control:0,firepower:0},m:{}},
+         red:  {d:{mobility:0,accuracy:2,range:0,control:1,firepower:0},
+                m:{spread:0.96,adsTime:0.99}},
+         green:{d:{mobility:0,accuracy:3,range:1,control:1,firepower:0},
+                m:{spread:0.94,adsTime:0.99}},
+         peq:  {d:{mobility:-2,accuracy:3,range:1,control:2,firepower:0},
+                m:{spread:0.93,moveSpeed:0.995}}},
+  underbarrel:{none:    {d:{mobility:2,accuracy:0,range:0,control:-1,firepower:0},
+                         m:{adsTime:0.98,recoil:1.03}},
+               vertical:{d:{mobility:-1,accuracy:1,range:0,control:4,firepower:0},
+                         m:{recoil:0.90,adsTime:1.02}},
+               angled:  {d:{mobility:1,accuracy:1,range:0,control:2,firepower:0},
+                         m:{recoil:0.95,adsTime:0.97}},
+               stubby:  {d:{mobility:1,accuracy:0,range:0,control:3,firepower:0},
+                         m:{recoil:0.93,adsTime:0.99}},
+               handstop:{d:{mobility:3,accuracy:-1,range:0,control:1,firepower:0},
+                         m:{recoil:0.97,adsTime:0.96,moveSpeed:1.005}}},
+  stock:{standard:{d:{mobility:0,accuracy:0,range:0,control:0,firepower:0},m:{}},
+         light:   {d:{mobility:4,accuracy:-1,range:0,control:-3,firepower:0},
+                   m:{adsTime:0.93,moveSpeed:1.015,recoil:1.07}},
+         heavy:   {d:{mobility:-3,accuracy:2,range:1,control:4,firepower:0},
+                   m:{adsTime:1.06,moveSpeed:0.99,recoil:0.91,spread:0.97}},
+         none:    {d:{mobility:6,accuracy:-3,range:0,control:-6,firepower:0},
+                   m:{adsTime:0.88,moveSpeed:1.03,recoil:1.16,spread:1.08}}},
+  barrel:{short:   {d:{mobility:4,accuracy:-2,range:-4,control:1,firepower:-1},
+                    m:{adsTime:0.94,moveSpeed:1.01,spread:1.05,falloff:0.88,rpm:1.02}},
+          standard:{d:{mobility:0,accuracy:0,range:0,control:0,firepower:0},m:{}},
+          long:    {d:{mobility:-3,accuracy:2,range:5,control:1,firepower:2},
+                    m:{adsTime:1.07,moveSpeed:0.99,spread:0.95,falloff:1.14}},
+          heavy:   {d:{mobility:-4,accuracy:3,range:3,control:3,firepower:1},
+                    m:{adsTime:1.09,moveSpeed:0.985,recoil:0.92,falloff:1.07}}},
+  muzzle:{none:      {d:{mobility:2,accuracy:0,range:0,control:-1,firepower:0},
+                      m:{adsTime:0.98,recoil:1.04}},
+          suppressor:{d:{mobility:-3,accuracy:1,range:-2,control:2,firepower:-1},
+                      m:{adsTime:1.05,recoil:0.94,falloff:0.95}},
+          brake:     {d:{mobility:-1,accuracy:0,range:0,control:5,firepower:0},
+                      m:{recoil:0.86,adsTime:1.01}},
+          flash:     {d:{mobility:0,accuracy:1,range:0,control:1,firepower:0},
+                      m:{recoil:0.97,spread:0.99}}},
+  magazine:{standard:{d:{mobility:0,accuracy:0,range:0,control:0,firepower:0},m:{}},
+            extended:{d:{mobility:-2,accuracy:0,range:0,control:-1,firepower:5},
+                      m:{reloadTime:1.12,adsTime:1.02,moveSpeed:0.995}},
+            fast:    {d:{mobility:1,accuracy:0,range:0,control:-1,firepower:1},
+                      m:{reloadTime:0.82,adsTime:0.99}}},
+};
+const _ATTACH_MAG_ADD={ar:10,smg:10,dmr:2,pistol:6,ak:10,p90:15,mp7:10,
+  p340:6,barrett:2};
+TW.attachStats=function(gunId,attach){
+  const id=TW.GUNS[gunId]?gunId:'ar';
+  const a=TW.normalizeAttach(id,attach);
+  const delta={mobility:0,accuracy:0,range:0,control:0,firepower:0};
+  const mult={adsTime:1,moveSpeed:1,spread:1,falloff:1,recoil:1,rpm:1,
+    reloadTime:1};
+  for(const c of TW.ATTACH_CATS){
+    const s=_ATTACH_STATS[c.id][a[c.id]];if(!s)continue;
+    for(const k in delta)delta[k]+=s.d[k]||0;
+    for(const k in mult)if(s.m[k]!=null)mult[k]*=s.m[k];
+  }
+  for(const k in mult)mult[k]=Math.round(mult[k]*1000)/1000;
+  const def=TW.GUNS[id];
+  const zoom=a.optic==='iron'?1.18
+    :(a.optic==='reddot'||a.optic==='holo')?(def.zoom||1.35)
+    :a.optic==='scope2'?2.0:a.optic==='scope34'?3.4:4.5;
+  return{delta:delta,mult:mult,
+    magAdd:a.magazine==='extended'?(_ATTACH_MAG_ADD[id]||10):0,zoom:zoom};
+};
+/* ============================================================
    v6.22 per-gun reload plans (LAU: 三把槍換彈不能一樣，空倉/戰術
    要有區別). ONE shared table so player FP, TP character and bot
    AI all read the same stages/durations — ai.js/character.js
@@ -6447,14 +6732,11 @@ function _mergeGunStatic(group,key,path,skip){
   });
 }
 TW.buildGunMesh=function(kind,attach,viewmodel){
-  attach=attach||{};
   if(!TW.GUNS[kind])kind='ar';
-  /* attachment fitment by gun type (pistols/PF9/MPF7 take no high
-     scope, BRF takes no holo) — enforced here too so no caller can
-     bolt an impossible optic on */
-  const fit=TW.GUNS[kind].attach||{};
-  attach={holo:!!attach.holo&&!!fit.holo,peq:!!attach.peq&&!!fit.peq,
-          scope:!!attach.scope&&!!fit.scope};
+  /* v6.41: accept the seven-category schema or legacy
+     {holo,peq,scope}; normalize clamps to per-gun fitment so no
+     caller can bolt an impossible part on */
+  attach=TW.normalizeAttach(kind,attach);
   const g=new THREE.Group();
   const A=gunMaterials();
   const M=A.metal,M2=A.metal2,poly=A.poly,poly2=A.poly2,dark=A.dark;
@@ -6463,8 +6745,9 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
   const boreY=C.boreY!=null?C.boreY:0.02;
   g.userData.muzzleZ=C.muzzle;
   g.userData.kind=kind;
-  g.userData.gripZ=C.gripZ;g.userData.foreZ=C.foreZ;
-  const optic=!!(attach.holo||attach.scope);
+  g.userData.attach=attach;
+  g.userData.gripZ=C.gripZ;g.userData.foreZ=C.foreZ;g.userData.foreY=0;
+  const optic=attach.optic!=='iron';
   const boltGroup=new THREE.Group();g.add(boltGroup);   // cycles per shot
   g.userData.boltGroup=boltGroup;
   let magGroup=null;
@@ -6895,7 +7178,7 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
            Math.PI/2,0,0,20);
     gcyl(g,0.0275,0.0275,0.02,park,0,boreY,0.088,Math.PI/2,0,0,22);    // rear retaining collar
     gcyl(g,0.0065,0.0065,0.009,A.steel,0.024,boreY-0.018,0.1,0,0,Math.PI/2,10); // sleeve pin
-    if(attach.peq)                                               // small side mount nub for the PEQ only
+    if(attach.peq)                                               // small side mount nub for the laser module
       gbox(g,0.013,0.026,0.07,M2,0.024,0.0,0.235);
     /* --- integral SUPPRESSOR: long smooth tube, front third of
        the gun, flat front cap with bore --- */
@@ -7503,7 +7786,7 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
       if(D)gscrew(g,A.steel,dark,sx*0.028,-0.030,0.180);}         // handguard rear screw
     gbox(g,0.056,0.058,0.018,M2,0,0.0,0.394);                      // handguard cap
     gbox(g,0.040,0.010,0.16,A.bAkPoly,0,-0.048,0.27);              // lower handguard belly
-    if(attach.peq)gbox(g,0.012,0.026,0.070,M2,0.034,0.010,0.34);   // PEQ side mount
+    if(attach.peq)gbox(g,0.012,0.026,0.070,M2,0.034,0.010,0.34);   // laser side mount
     /* --- gas system, barrel, front sight tower, brake --- */
     gcyl(g,0.0095,0.0095,0.075,A.barrel,0,0.045,0.42,Math.PI/2,0,0,14); // gas tube
     for(let i=0;i<3;i++)                                           // gas tube ribs
@@ -7518,7 +7801,7 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
     gsph(g,0.0032,dark,0,C.ironY,0.442);
     gcyl(g,0.0105,0.0115,0.17,A.barrel,0,boreY,0.445,Math.PI/2,0,0,16);
     gcyl(g,0.013,0.013,0.018,M2,0,boreY,0.472,Math.PI/2,0,0,14);   // barrel collar
-    gcyl(g,0.003,0.003,0.28,A.steel,0,-0.019,0.36,Math.PI/2,0,0,8); // cleaning rod
+    gcyl(g,0.003,0.003,0.28,A.steel,0,-0.019,0.36,Math.PI/2,0,0,8).name='barrelPart'; // cleaning rod (barrel zone)
     gbox(g,0.016,0.020,0.012,M2,0,-0.010,0.48);                   // bayonet lug
     gcyl(g,0.015,0.015,0.016,M2,0,boreY,0.508,Math.PI/2,0,0,16);   // brake rear collar
     gcyl(g,0.0165,0.0175,0.07,M2,0,boreY,0.54,Math.PI/2,0,0,18); // brake body
@@ -7744,7 +8027,7 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
     gcyl(g,0.0155,0.0155,0.005,M2,0,boreY,0.303,Math.PI/2,0,0,18); // muzzle rim
     gbox(g,0.044,0.012,0.014,A.bP90Shell,0,-0.066,0.216);          // front hand-stop lip
     bore(0.0055);
-    if(attach.peq)gbox(g,0.012,0.024,0.060,M2,0.034,-0.005,0.19);  // PEQ side mount
+    if(attach.peq)gbox(g,0.012,0.024,0.060,M2,0.034,-0.005,0.19);  // laser side mount
   }
 
   if(kind==='mp7'){
@@ -7869,17 +8152,9 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
     magGroup.userData.baseY=magGroup.position.y;
     magGroup.userData.baseZ=magGroup.position.z;
     g.userData.magGroup=magGroup;
-    /* --- folding foregrip, deployed under bottom rail --- */
-    const fg=new THREE.Group();fg.position.set(0,-0.052,C.foreZ);
-    fg.rotation.x=-0.07;g.add(fg);
-    gbox(fg,0.037,0.018,0.052,M,0,-0.004,0);                     // hinge block
-    gcyl(fg,0.0095,0.0095,0.044,A.steel,0,-0.012,0.016,0,0,Math.PI/2,12); // hinge pin
-    if(D)for(const sx of[-1,1])gscrew(fg,A.steel,dark,sx*0.023,-0.012,0.016); // hinge screw caps
-    gbox(fg,0.02,0.012,0.018,M2,0,-0.02,-0.02);                  // fold-release latch
-    gbox(fg,0.035,0.082,0.044,A.c626PolyDark,0,-0.056,0);
-    for(const sx of[-1,1])gcyl(fg,0.006,0.006,0.078,A.c626PolyDark,sx*0.0155,-0.056,0,0,0,0,8);
-    for(let i=0;i<3;i++)gbox(fg,0.037,0.007,0.046,poly2,0,-0.036-i*0.024,0);
-    gbox(fg,0.039,0.013,0.048,poly2,0,-0.10,0);                  // base cap
+    /* v6.41: no base foregrip — the folding grip is now the
+       underbarrel accessory (default vertical keeps the look);
+       bottom rail above is its seat */
   }
 
   if(kind==='barrett'){
@@ -7989,13 +8264,408 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
       gcyl(leg,0.015,0.015,0.03,M,0,-0.006,0,0,0,Math.PI/2,12);
     }
   }
-  if(!optic)g.userData.sightY=C.ironY;
+  /* ================= v6.41 attachment variants =================
+     Standard stock/barrel and the base muzzle device are the
+     ORIGINAL modelled parts, reparented into attachParts (the
+     accepted silhouette is untouched); a variant removes that
+     zone and rebuilds a fitted replacement at the same seat.
+     Zones are bbox-centre cuts per gun (prof-extruded parts have
+     baked geometry, so position alone cannot classify them). */
+  const GEO={
+    ar: {stockCut:-0.158,stockRear:-0.371,stockY:-0.010,stockH:0.130,stockW:0.046,
+         barrelCut:0.380,muzzleCut:0.558,shortEnd:0.455,longEnd:0.648,heavyEnd:0.573,
+         barrelR:0.0105,foreMountZ:0.30,foreBottom:-0.026},
+    smg:{stockCut:-0.195,stockRear:-0.400,stockY:-0.015,stockH:0.120,stockW:0.046,
+         barrelCut:0.300,muzzleCut:0.575,shortEnd:0.440,longEnd:0.655,heavyEnd:0.590,
+         barrelR:0.0205,foreMountZ:0.22,foreBottom:-0.010},
+    dmr:{stockCut:-0.200,stockRear:-0.422,stockY:-0.010,stockH:0.140,stockW:0.050,
+         barrelCut:0.560,muzzleCut:0.795,shortEnd:0.665,longEnd:0.885,heavyEnd:0.810,
+         barrelR:0.0130,foreMountZ:0.42,foreBottom:-0.042},
+    pistol:{stockCut:null,stockRear:-0.095,stockY:-0.04,stockH:0.09,stockW:0.032,
+         barrelCut:9,muzzleCut:9,shortEnd:0.110,longEnd:0.151,heavyEnd:0.116,
+         barrelR:0.0082,foreMountZ:-0.03,foreBottom:-0.01},
+    ak: {stockCut:-0.185,stockRear:-0.424,stockY:-0.015,stockH:0.130,stockW:0.042,
+         barrelCut:0.400,muzzleCut:0.500,shortEnd:0.445,longEnd:0.585,heavyEnd:0.515,
+         barrelR:0.0110,foreMountZ:0.30,foreBottom:-0.053},
+    p90:{stockCut:-0.252,stockRear:-0.261,stockY:-0.01,stockH:0.12,stockW:0.058,
+         barrelCut:0.232,muzzleCut:0.270,shortEnd:0.240,longEnd:0.330,heavyEnd:0.285,
+         barrelR:0.0105,foreMountZ:0.205,foreBottom:-0.072},
+    mp7:{stockCut:-0.180,stockRear:-0.390,stockY:-0.015,stockH:0.125,stockW:0.044,
+         barrelCut:0.285,muzzleCut:0.300,shortEnd:0.272,longEnd:0.360,heavyEnd:0.315,
+         barrelR:0.0100,foreMountZ:0.19,foreBottom:-0.050},
+    p340:{stockCut:null,stockRear:-0.095,stockY:-0.04,stockH:0.09,stockW:0.032,
+         barrelCut:9,muzzleCut:9,shortEnd:0.110,longEnd:0.151,heavyEnd:0.116,
+         barrelR:0.0082,foreMountZ:-0.035,foreBottom:-0.01},
+    barrett:{stockCut:-0.280,stockRear:-0.487,stockY:-0.020,stockH:0.160,stockW:0.048,
+         barrelCut:0.555,muzzleCut:0.945,shortEnd:0.730,longEnd:1.035,heavyEnd:0.960,
+         barrelR:0.0155,foreMountZ:0.46,foreBottom:-0.032},
+  }[kind];
+  const attachParts={optic:null,laser:null,underbarrel:null,stock:null,
+    barrel:null,muzzle:null,magazine:null};
+  g.userData.attachParts=attachParts;
+  const partGroup=(cat,parent)=>{
+    const gr=new THREE.Group();
+    gr.name='attach:'+cat+':'+attach[cat];
+    gr.userData.cat=cat;gr.userData.option=attach[cat];
+    (parent||g).add(gr);attachParts[cat]=gr;return gr;};
+  const strutG=(parent,x,y0,z0,y1,z1,w,d,mat)=>{
+    const dy=y1-y0,dz=z1-z0;
+    gbox(parent,w,Math.hypot(dy,dz),d,mat,x,(y0+y1)/2,(z0+z1)/2,
+      Math.atan2(dz,dy),0,0);};
+  const boreDisc=(parent,r,z)=>{
+    const b=new THREE.Mesh(new THREE.CircleGeometry(r,14),dark);
+    b.position.set(0,boreY,z);parent.add(b);return b;};
+  /* zone extraction: direct children only, never the animated
+     bolt/mag groups or an attachParts group already seated */
+  const extractZone=(pred)=>{
+    const out=[];
+    for(const ch of g.children.slice()){
+      if(ch===boltGroup||ch===magGroup)continue;
+      if(ch.userData&&ch.userData.cat)continue;
+      const bb=new THREE.Box3().setFromObject(ch);
+      if(bb.isEmpty())continue;
+      const cz=(bb.min.z+bb.max.z)/2;
+      if(pred(ch,cz,bb))out.push(ch);
+    }
+    return out;};
+  const isPistol=(TW.GUNS[kind].cls==='pistol');
+  const baseMuzzle=TW.ATTACH_BASE_MUZZLE[kind];
+  const muzzleKeep=!isPistol&&attach.barrel==='standard'&&
+    attach.muzzle===baseMuzzle;
+  const muzzleParts=isPistol?[]:extractZone((ch,cz)=>cz>GEO.muzzleCut);
+  const barrelParts=isPistol?[]:extractZone((ch,cz)=>
+    cz>GEO.barrelCut||ch.name==='barrelPart');
+  const stockParts=(GEO.stockCut==null)?[]:
+    extractZone((ch,cz)=>cz<GEO.stockCut);
+  const seatParts=(cat,parts,keep)=>{
+    const gr=partGroup(cat);
+    for(const p of parts){g.remove(p);if(keep)gr.add(p);}
+    return gr;};
+
+  /* ---- stock ---- */
+  {
+    const keep=attach.stock==='standard'&&!isPistol;
+    const gr=seatParts('stock',stockParts,keep);
+    const stockMat=kind==='dmr'?A.sandFde:kind==='ak'?A.bAkPoly:
+      kind==='mp7'?A.c626PolyDark:kind==='barrett'?A.c626Skeleton:A.rubber;
+    if(isPistol){
+      if(attach.stock==='standard'){           // backstrap pad overlay
+        const z=kind==='pistol'?-0.084:-0.072;
+        gbox(gr,0.030,0.085,0.010,A.rubber,0,-0.052,z,0.33,0,0);
+        gbox(gr,0.032,0.014,0.014,poly2,0,-0.094,z-0.014,0.33,0,0);
+      }                                        // none = bare grip
+    }else if(kind==='p90'){
+      /* bullpup butt is the shell itself; stock options are the
+         pad / cheek furniture on it, never a cut shell */
+      if(attach.stock==='light')
+        gbox(gr,0.056,0.105,0.008,A.rubber,0,-0.008,-0.256);
+      else if(attach.stock==='heavy'){
+        gbox(gr,0.058,0.115,0.020,A.rubber,0,-0.008,-0.262);
+        gbox(gr,0.052,0.018,0.150,poly2,0,0.058,-0.185);   // cheek riser
+        for(const pz of[-0.13,-0.24])
+          gcyl(gr,0.006,0.006,0.018,M2,0,0.046,pz,0,0,0,10);
+      }                                        // none = pad removed
+    }else if(attach.stock!=='standard'){
+      const cut=GEO.stockCut,y=GEO.stockY,h=GEO.stockH,w=GEO.stockW;
+      gbox(gr,w+0.004,h*0.72,0.030,M2,0,y+0.008,cut-0.012);  // adapter, seated
+      if(attach.stock==='none'){               // tail cap only
+        gbox(gr,w+0.006,h*0.82,0.016,stockMat,0,y,cut-0.032);
+        gbox(gr,w-0.006,h*0.6,0.008,dark,0,y,cut-0.043);
+        gtor(gr,0.011,0.0026,M2,0,y-h*0.48,cut-0.03,0,Math.PI/2,0);
+      }else if(attach.stock==='light'){        // skeleton, shorter
+        const rear=GEO.stockRear+0.05,len=cut-rear;
+        gbox(gr,w-0.008,0.030,len,stockMat,0,y+h*0.32,cut-len/2);
+        strutG(gr,0,y-h*0.05,cut-0.02,y-h*0.38,rear+0.02,w-0.010,0.034,stockMat);
+        gbox(gr,w-0.004,h*0.92,0.020,stockMat,0,y-h*0.04,rear+0.008);
+        gbox(gr,w,0.008,0.010,A.rubber,0,y+h*0.42,rear+0.008);
+        for(let i=0;i<3;i++)
+          gbox(gr,w-0.002,0.005,0.004,dark,0,y-h*0.3+i*h*0.24,rear-0.003);
+      }else{                                   // heavy: solid + cheek
+        const rear=GEO.stockRear-0.015,len=cut-rear;
+        gbox(gr,w+0.008,h,len,stockMat,0,y,cut-len/2);
+        gbox(gr,w+0.010,0.020,len*0.62,poly2,0,y+h*0.55,cut-len*0.62);
+        gbox(gr,w+0.012,h*1.02,0.024,A.rubber,0,y,rear+0.006);
+        for(const sx of[-1,1])for(let i=0;i<3;i++)
+          gbox(gr,0.003,0.006,0.028,dark,sx*(w/2+0.005),
+            y+h*0.18-i*h*0.2,cut-len*0.45);
+        gbox(gr,0.020,0.014,0.050,M2,0,y-h*0.55,cut-0.07,0.25,0,0);
+      }
+    }
+  }
+
+  /* ---- barrel ---- */
+  const barrelEndZ=isPistol
+    ?(attach.barrel==='long'?GEO.longEnd:
+      attach.barrel==='short'?GEO.shortEnd:C.muzzle)
+    :attach.barrel==='standard'?GEO.muzzleCut
+    :attach.barrel==='short'?GEO.shortEnd
+    :attach.barrel==='long'?GEO.longEnd:GEO.heavyEnd;
+  {
+    const gr=seatParts('barrel',barrelParts,
+      attach.barrel==='standard'&&!isPistol);
+    if(isPistol){
+      if(attach.barrel==='long'){              // threaded extension
+        gcyl(gr,0.0085,0.0085,GEO.longEnd-C.muzzle+0.012,A.barrel,0,boreY,
+          (C.muzzle+GEO.longEnd)/2-0.004,Math.PI/2,0,0,14);
+        for(let i=0;i<3;i++)
+          gtor(gr,0.0088,0.0012,M2,0,boreY,C.muzzle+0.008+i*0.009);
+      }else{                                   // crown / thread protector
+        gtor(gr,0.0086,0.0022,M2,0,boreY,barrelEndZ-0.002);
+        if(attach.barrel==='standard')
+          gcyl(gr,0.0092,0.0092,0.010,M2,0,boreY,C.muzzle-0.006,
+            Math.PI/2,0,0,14);
+      }
+    }else if(attach.barrel!=='standard'){
+      const r=GEO.barrelR*(attach.barrel==='heavy'?1.45:1);
+      const bMat=kind==='dmr'?A.sandFde:kind==='smg'?A.park:A.barrel;
+      const z0=GEO.barrelCut-0.02,len=barrelEndZ-z0;
+      gcyl(gr,r*1.35,r*1.35,0.034,M2,0,boreY,
+        Math.min(GEO.barrelCut+0.008,barrelEndZ-0.012),
+        Math.PI/2,0,0,18);                     // root collar, seated
+      gcyl(gr,r,r*1.06,len,bMat,0,boreY,z0+len/2,Math.PI/2,0,0,20);
+      if(attach.barrel==='heavy')
+        for(let i=0;i<3;i++)
+          gtor(gr,r+0.0012,0.0016,dark,0,boreY,
+            GEO.barrelCut+0.05+i*(len-0.1)/2);
+      if(kind==='smg'){                        // suppressor tube seams
+        gtor(gr,r+0.0006,0.0018,M2,0,boreY,GEO.barrelCut+0.02);
+        gcyl(gr,r*0.88,r,0.012,A.park,0,boreY,barrelEndZ-0.004,
+          Math.PI/2,0,0,22);
+      }
+      if(kind==='ar'||kind==='ak'){            // gas system + front post
+        const gasZ=barrelEndZ-0.035;
+        const tubeY=kind==='ar'?boreY+0.024:0.045;
+        gcyl(gr,0.0032,0.0032,gasZ-GEO.barrelCut+0.04,M2,0,tubeY,
+          (GEO.barrelCut+gasZ)/2,Math.PI/2,0,0,8);
+        gcyl(gr,r*1.7,r*1.7,0.038,M,0,boreY,gasZ,Math.PI/2,0,0,16);
+        gbox(gr,0.026,0.030,0.034,M,0,boreY+0.014,gasZ);
+        if(kind==='ar'){
+          for(const sx of[-1,1]){
+            strutG(gr,sx*0.011,boreY+0.010,gasZ+0.028,0.094,gasZ+0.006,
+              0.006,0.015,M);
+            strutG(gr,sx*0.011,boreY+0.010,gasZ-0.034,0.094,gasZ+0.006,
+              0.006,0.015,M);
+          }
+          gbox(gr,0.029,0.015,0.02,M,0,0.096,gasZ+0.002);
+        }else{
+          for(const sx of[-1,1])
+            gbox(gr,0.007,0.034,0.014,M,sx*0.0135,0.076,gasZ);
+        }
+        gcyl(gr,0.0022,0.0022,0.028,A.steel,0,C.ironY-0.011,gasZ,0,0,0,6);
+        gsph(gr,0.0035,dark,0,C.ironY+0.002,gasZ);
+      }
+    }
+  }
+
+  /* ---- muzzle device ---- */
+  const deviceLen=attach.muzzle==='none'?(isPistol?0:0.004)
+    :attach.muzzle==='suppressor'
+      ?(isPistol?0.13:(kind==='dmr'||kind==='barrett')?0.18:0.16)
+    :attach.muzzle==='brake'
+      ?((kind==='dmr'||kind==='barrett')?0.09:0.07):0.06;
+  {
+    const gr=seatParts('muzzle',muzzleParts,muzzleKeep);
+    if(!muzzleKeep){
+      const z0=barrelEndZ,r=GEO.barrelR;
+      if(attach.muzzle==='none'){
+        gcyl(gr,r*1.18,r*1.18,0.009,M2,0,boreY,z0+0.001,Math.PI/2,0,0,16);
+        boreDisc(gr,r*0.55,z0+0.006);
+      }else if(attach.muzzle==='suppressor'){
+        const cr=isPistol?0.019:(kind==='dmr'||kind==='barrett')?0.026:0.023;
+        gcyl(gr,cr*0.72,cr*0.72,0.024,M2,0,boreY,z0+0.010,Math.PI/2,0,0,18);
+        gcyl(gr,cr,cr,deviceLen-0.02,A.park,0,boreY,
+          z0+0.02+(deviceLen-0.02)/2,Math.PI/2,0,0,24);
+        gtor(gr,cr+0.0008,0.0016,M2,0,boreY,z0+deviceLen*0.45);
+        gcyl(gr,cr*0.9,cr,0.010,M2,0,boreY,z0+deviceLen-0.004,
+          Math.PI/2,0,0,24);
+        boreDisc(gr,r*0.55,z0+deviceLen+0.0015);
+      }else if(attach.muzzle==='brake'){
+        const cr=(kind==='dmr'||kind==='barrett')?0.023:0.018;
+        gcyl(gr,cr*0.8,cr*0.8,0.016,M2,0,boreY,z0+0.006,Math.PI/2,0,0,18);
+        gcyl(gr,cr,cr*1.04,deviceLen-0.012,M,0,boreY,
+          z0+0.012+(deviceLen-0.012)/2,Math.PI/2,0,0,20);
+        for(let i=0;i<2;i++){
+          const pz=z0+deviceLen*(0.38+i*0.32);
+          for(const sx of[-1,1])
+            gbox(gr,0.007,cr*1.15,0.018,dark,sx*(cr-0.002),boreY,pz);
+          gbox(gr,cr*0.9,0.006,0.014,dark,0,boreY+cr-0.002,pz);
+        }
+        boreDisc(gr,r*0.6,z0+deviceLen+0.0015);
+      }else{                                   // flash hider
+        const cr=0.0155;
+        gcyl(gr,cr*0.85,cr*0.85,0.012,M2,0,boreY,z0+0.004,Math.PI/2,0,0,16);
+        gcyl(gr,cr,cr,deviceLen-0.01,M,0,boreY,
+          z0+0.01+(deviceLen-0.01)/2,Math.PI/2,0,0,18);
+        for(let i=0;i<5;i++){const a=i/5*Math.PI*2+0.3;
+          gbox(gr,0.008,0.008,deviceLen*0.55,dark,
+            Math.cos(a)*cr*0.92,boreY+Math.sin(a)*cr*0.92,
+            z0+deviceLen*0.58,0,0,a);}
+        gtor(gr,cr,0.0022,A.barrel,0,boreY,z0+deviceLen-0.004);
+        boreDisc(gr,r*0.55,z0+deviceLen+0.0015);
+      }
+    }
+  }
+  g.userData.muzzleZ=muzzleKeep?C.muzzle:barrelEndZ+deviceLen;
+
+  /* ---- underbarrel grip (base models carry none; MPF7's old
+     folding grip and PF9's grip ring: ring stays structure,
+     grip is this accessory) ---- */
+  {
+    const ub=attach.underbarrel;
+    if(ub==='none'){
+      attachParts.underbarrel=null;
+      g.userData.foreZ=C.foreZ;g.userData.foreY=0;
+    }else{
+      const gr=partGroup('underbarrel');
+      const mz=GEO.foreMountZ,my=GEO.foreBottom;
+      gbox(gr,0.037,0.015,0.072,M,0,my-0.004,mz);          // rail clamp
+      for(const sx of[-1,1])
+        gscrew(gr,A.steel,dark,sx*0.020,my-0.004,mz);
+      if(ub==='vertical'||ub==='stubby'){
+        const h=ub==='vertical'?0.085:0.052;
+        const grip=new THREE.Group();
+        grip.position.set(0,my-0.010,mz);grip.rotation.x=0.10;gr.add(grip);
+        gbox(grip,0.034,h,0.043,A.c626PolyDark,0,-h/2,0);
+        for(const sx of[-1,1])
+          gcyl(grip,0.006,0.006,h*0.92,A.c626PolyDark,sx*0.015,-h/2,0,
+            0,0,0,8);
+        for(let i=0;i<3;i++)
+          gbox(grip,0.036,0.007,0.045,poly2,0,-0.018-i*(h-0.03)/2,0);
+        gbox(grip,0.038,0.013,0.047,poly2,0,-h-0.003,0);
+        g.userData.foreZ=mz+0.01;
+        g.userData.foreY=ub==='vertical'?-0.085:-0.060;
+      }else if(ub==='angled'){
+        gbox(gr,0.036,0.072,0.030,A.c626PolyDark,0,my-0.034,mz+0.008,-0.62,0,0);
+        gbox(gr,0.036,0.030,0.016,poly2,0,my-0.058,mz+0.034,0.5,0,0);
+        for(let i=0;i<3;i++)
+          gbox(gr,0.038,0.006,0.012,dark,0,my-0.018-i*0.02,mz-0.002+i*0.013,
+            -0.62,0,0);
+        g.userData.foreZ=mz+0.01;g.userData.foreY=-0.050;
+      }else{                                   // handstop fin
+        gbox(gr,0.034,0.012,0.090,M2,0,my-0.008,mz+0.01);
+        gbox(gr,0.034,0.042,0.015,A.c626PolyDark,0,my-0.028,mz+0.038,0.38,0,0);
+        gbox(gr,0.030,0.010,0.020,poly2,0,my-0.016,mz-0.018,-0.3,0,0);
+        g.userData.foreZ=mz+0.035;g.userData.foreY=-0.025;
+      }
+    }
+  }
+
+  /* ---- magazine variant (rides magGroup so reload/inspect
+     carry it; standard is an empty named group) ---- */
+  if(magGroup){
+    const gr=partGroup('magazine',magGroup);
+    if(attach.magazine!=='standard'){
+      /* bbox is gun-local; the variant rides magGroup, so convert
+         to magGroup-local or the offset applies twice */
+      const bb=new THREE.Box3().setFromObject(magGroup);
+      bb.min.sub(magGroup.position);bb.max.sub(magGroup.position);
+      const bw=bb.max.x-bb.min.x,bd=bb.max.z-bb.min.z;
+      const cx=(bb.min.x+bb.max.x)/2,cz=(bb.min.z+bb.max.z)/2;
+      if(kind==='p90'&&attach.magazine==='extended'){
+        gbox(gr,0.052,0.034,0.075,poly,0,(bb.min.y+bb.max.y)/2,bb.min.z-0.032);
+        gbox(gr,0.056,0.040,0.016,poly2,0,(bb.min.y+bb.max.y)/2,bb.min.z-0.072);
+        for(let i=0;i<3;i++)
+          gbox(gr,0.054,0.005,0.008,M2,0,bb.max.y-0.004,bb.min.z-0.02-i*0.02);
+      }else if(attach.magazine==='extended'){
+        const h=0.055,w=bw*0.92,d=Math.min(bd*0.6,0.062);
+        gbox(gr,w,h,d,A.mag,cx,bb.min.y-h/2+0.008,cz,0.12,0,0);
+        for(let i=0;i<2;i++)
+          gbox(gr,w+0.003,0.007,d+0.003,M2,cx,bb.min.y-0.012-i*0.022,
+            cz+i*0.003,0.12,0,0);
+        gbox(gr,w+0.006,0.016,d+0.006,poly2,cx,bb.min.y-h+0.004,cz+0.006,
+          0.12,0,0);
+      }else{                                   // fast: pull loop + band
+        const w=bw*0.95,d=Math.min(bd*0.62,0.064);
+        gbox(gr,w+0.004,0.014,d+0.004,
+          new THREE.MeshStandardMaterial({color:0xb35a1e,roughness:0.7,
+            metalness:0.05}),cx,bb.min.y+0.010,cz,0.08,0,0);
+        const loop=gtor(gr,0.020,0.0045,A.rubber,cx,bb.min.y-0.016,cz,
+          0,Math.PI/2,0,Math.PI);
+        loop.rotation.z=Math.PI;
+      }
+    }
+  }
+
+  /* ---- optic: iron / reddot here, holo + scopes below ---- */
+  if(attach.optic==='iron'){
+    partGroup('optic');                        // empty: base irons show
+    g.userData.sightY=C.ironY;
+  }else if(attach.optic==='reddot'){
+    const sc=isPistol?0.72:(kind==='p90'||kind==='mp7')?0.85:1;
+    const rd=partGroup('optic');
+    rd.position.set(0,C.railY,C.opticZ);rd.scale.set(sc,sc,sc);
+    gbox(rd,0.040,0.016,0.070,M,0,0.008,0);                 // mount base
+    gbox(rd,0.012,0.010,0.034,M2,0.026,0.010,-0.008,0,0,0.2);
+    gcyl(rd,0.017,0.017,0.075,M2,0,0.040,0,Math.PI/2,0,0,20); // tube
+    gcyl(rd,0.019,0.017,0.016,M,0,0.040,0.042,Math.PI/2,0,0,20);
+    gcyl(rd,0.018,0.018,0.012,A.rubber,0,0.040,-0.040,Math.PI/2,0,0,20);
+    const lensMat=new THREE.MeshStandardMaterial({color:0x274b5e,
+      roughness:0.08,metalness:0.65,transparent:true,opacity:0.45,
+      side:THREE.DoubleSide,emissive:0x0a1c26,emissiveIntensity:0.5});
+    const lens=new THREE.Mesh(new THREE.CircleGeometry(0.0145,18),lensMat);
+    lens.position.set(0,0.040,0.049);rd.add(lens);
+    const eye=new THREE.Mesh(new THREE.CircleGeometry(0.0135,18),lensMat);
+    eye.position.set(0,0.040,-0.047);rd.add(eye);
+    const dotMat=new THREE.MeshBasicMaterial({color:0xff2a1e,
+      side:THREE.DoubleSide});
+    const dot=new THREE.Mesh(new THREE.CircleGeometry(0.0022,10),dotMat);
+    dot.position.set(0,0.040,0.01);rd.add(dot);
+    gcyl(rd,0.009,0.009,0.012,A.turret,0,0.062,-0.01,0,0,0,14);
+    gcyl(rd,0.009,0.009,0.012,A.turret,0.022,0.040,-0.01,0,0,Math.PI/2,14);
+    if(D)for(const sx of[-1,1])
+      gscrew(rd,A.steel,dark,sx*0.021,0.008,0.02);
+    g.userData.sightY=C.railY+0.040*sc;
+  }
+
+  /* ---- laser: none / red / green here, PEQ box below ---- */
+  if(attach.laser==='none'){
+    partGroup('laser');                        // empty group
+  }else if(attach.laser==='red'||attach.laser==='green'){
+    const col=attach.laser==='green'?0x2aff5a:0xff2015;
+    const lm=partGroup('laser');
+    lm.position.set(C.peq[0],C.peq[1],C.peq[2]);
+    const lsc=isPistol?0.8:(C.peqScale||1);
+    lm.scale.set(lsc,lsc,lsc);
+    gbox(lm,0.030,0.036,0.078,M2,0,0,0);                    // compact module
+    gbox(lm,0.020,0.026,0.06,M,-0.022,0,0);                 // rail clamp
+    for(const sx of[-1,1])gcyl(lm,0.005,0.005,0.07,M2,sx*0.013,0.016,0,
+      Math.PI/2,0,0,8);
+    gcyl(lm,0.010,0.011,0.016,M,0,0.004,0.044,Math.PI/2,0,0,14);
+    const ap=new THREE.Mesh(new THREE.CircleGeometry(0.006,12),
+      new THREE.MeshBasicMaterial({color:col}));
+    ap.position.set(0,0.004,0.053);lm.add(ap);
+    gcyl(lm,0.008,0.008,0.010,A.turret,0,0.024,-0.02,0,0,0,12);
+    gbox(lm,0.018,0.008,0.026,A.rubber,0,0.020,0.016);      // switch pad
+    const laserMat=new THREE.MeshBasicMaterial({color:col,transparent:true,
+      opacity:0.55,blending:THREE.AdditiveBlending,depthWrite:false});
+    const laser=new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0016,0.0016,1,5),laserMat);
+    laser.rotation.x=Math.PI/2;laser.position.set(0,0.004,0.55);
+    laser.visible=!!viewmodel;lm.add(laser);
+    let dotS;
+    if(TW.tex&&TW.tex.sprite){
+      dotS=new THREE.Sprite(new THREE.SpriteMaterial({map:TW.tex.sprite,
+        color:col,blending:THREE.AdditiveBlending,depthWrite:false,
+        transparent:true}));
+      dotS.scale.set(0.05,0.05,1);
+    }else{
+      dotS=new THREE.Mesh(new THREE.SphereGeometry(0.02,10,8),
+        new THREE.MeshBasicMaterial({color:col,transparent:true,
+          opacity:0.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+    }
+    dotS.visible=false;g.add(dotS);
+    g.userData.laser=laser;g.userData.laserDot=dotS;
+    g.userData.laserColor=col;
+  }
 
   /* ================= attachments (per-gun rail position) ================= */
-  if(attach.holo){
+  if(attach.optic==='holo'){
     const sc=(TW.GUNS[kind].cls==='pistol')?0.55:kind==='smg'?0.92:kind==='p90'||kind==='mp7'?0.85:1;
     const holo=new THREE.Group();holo.position.set(0,C.railY,C.opticZ);
     holo.scale.set(sc,sc,sc);g.add(holo);
+    holo.name='attach:optic:holo';
+    holo.userData.cat='optic';holo.userData.option='holo';
+    attachParts.optic=holo;
     gbox(holo,0.056,0.02,0.115,M,0,0.01,0);                      // QD mount base
     gbox(holo,0.014,0.012,0.06,M2,0.036,0.012,-0.01,0,0,0.2);    // QD lever
     gbox(holo,0.062,0.03,0.105,M2,0,0.028,0);                    // lower housing
@@ -8023,10 +8693,13 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
           gscrew(holo,A.steel,dark,-0.036,0.082,0.04);gscrew(holo,A.steel,dark,-0.036,0.082,-0.04);}
     g.userData.sightY=C.railY+0.058*sc;                          // dot centre
   }
-  if(attach.peq){
+  if(attach.laser==='peq'){
     const peq=new THREE.Group();peq.position.set(C.peq[0],C.peq[1],C.peq[2]);
     if(C.peqScale)peq.scale.set(C.peqScale,C.peqScale,C.peqScale);
     g.add(peq);
+    peq.name='attach:laser:peq';
+    peq.userData.cat='laser';peq.userData.option='peq';
+    attachParts.laser=peq;
     gbox(peq,0.042,0.058,0.115,A.sand,0,0,0);                     // desaturated sand housing
     for(const sx of[-1,1])gcyl(peq,0.007,0.007,0.11,A.sand,sx*0.019,0.026,0,Math.PI/2,0,0,8);
     gbox(peq,0.02,0.03,0.07,M,-0.028,0,0);                        // side rail clamp
@@ -8065,8 +8738,9 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
     }
     dotS.visible=false;g.add(dotS);
     g.userData.laser=laser;g.userData.laserDot=dotS;g.userData.peq=peq;
+    g.userData.laserColor=0xff2015;
   }
-  if(attach.scope){
+  if(attach.optic==='scope2'||attach.optic==='scope34'||attach.optic==='sniper'){
     /* v6.24 scope at TRUE proportions (LAU: hip-fire eyecup wall was
        a fat donut — outer Ø81mm / lens Ø47mm / 17mm radial wall at
        dmr scale 1.12 — while the PiP ADS ring was a 5%-of-lens hair
@@ -8080,9 +8754,18 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
        derive the PiP wall-ring width from THESE numbers
        (wall = lensRadiusOnScreen * (outer-lens)/lens = 22.2% of
        the lens radius), keeping model and ADS picture one scope. */
-    const sc=kind==='smg'?0.82:kind==='dmr'||kind==='barrett'?1:0.94;             // scope sized to the gun
+    /* v6.41 glass sizes: scope2 compact LPVO, scope34 the v6.24
+       true-proportion scope, sniper longer/bigger objective */
+    const baseSc=kind==='smg'?0.82:kind==='dmr'||kind==='barrett'?1:0.94;
+    const sc=baseSc*(attach.optic==='scope2'?0.82:
+                     attach.optic==='sniper'?1.12:1);
+    const zsc=attach.optic==='scope2'?0.80:
+              attach.optic==='sniper'?1.18:1;
     const s2=new THREE.Group();s2.position.set(0,C.railY,C.opticZ);
-    s2.scale.set(sc,sc,sc);g.add(s2);
+    s2.scale.set(sc,sc,sc*zsc);g.add(s2);
+    s2.name='attach:optic:'+attach.optic;
+    s2.userData.cat='optic';s2.userData.option=attach.optic;
+    attachParts.optic=s2;
     const tubeY=0.052;                                           // centreline 52mm over rail
     for(const rz of[0.075,-0.055]){                              // ring mounts + base
       gbox(s2,0.038,0.014,0.042,M,0,0.007,rz);
@@ -8116,7 +8799,7 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
     g.userData.scopeDims={ocularOuterR:0.022*sc,ocularLensR:0.018*sc,
       wallRatio:(0.022-0.018)/0.018,                             // 0.222 — PiP ring derives from this
       objectiveOuterR:0.028*sc,objectiveLensR:0.025*sc,tubeR:0.017*sc,
-      eyeZ:C.opticZ-0.160*sc};                                   // eyecup rear face, gun-local
+      eyeZ:C.opticZ-0.160*sc*zsc};                                   // eyecup rear face, gun-local
   }
   /* v6.30 chambered round (LAU: 膛內子彈整顆外露不嚴謹): the round
      sits INSIDE the chamber on the bore axis, front 60% swallowed
@@ -8180,8 +8863,8 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
     g.userData.cockingGroup,g.userData.boltCatch,g.userData.boltHandleGroup,
     g.userData.chamberRound]
     .filter(Boolean);
-  _mergeGunStatic(g,kind+'|'+(attach.holo?1:0)+(attach.peq?1:0)+(attach.scope?1:0)+'|'+(viewmodel?1:0),
-    'root',_skip);
+  _mergeGunStatic(g,kind+'|'+TW.ATTACH_CATS.map(c=>attach[c.id]).join(',')+
+    '|'+(viewmodel?1:0),'root',_skip);
   return g;
 };
 
@@ -10791,6 +11474,9 @@ TW.buildOperator=function(team,opts){ // team 'enemy'|'ally'; opts: skinId | {sk
   /* rifle in hands (parented to chest; IK plants hands on grips) */
   const gun=TW.buildGunMesh('ar',{holo:true,peq:false,scope:false},false);
   gun.position.set(0.09,0.195,0.26);gun.userData._noMerge=true;chest.add(gun);
+  if(TW.ATTACH_CATS&&gun.userData.attach)
+    gun.userData._attachKey=TW.ATTACH_CATS.map(function(c){
+      return gun.userData.attach[c.id];}).join(',');
   [pelvis,spine,chest,neck,head].forEach(function(g){g.rotation.order='YXZ';});
   mergeStatic(root,'root',team);   // merge static parts per bone+material (cached templates)
 
@@ -10967,18 +11653,35 @@ var STEP_PITCH=[[0,0],[0.15,0.48],[0.4,0.05],[0.7,-0.18],[0.92,-0.24],[1,0]];
    guns are built ONCE per operator on first need and cached in
    op._guns (12 operators x 3 guns up front would triple build cost;
    bots stay on the M4 so in practice only the player builds extras).
-   Attachments are the fixed TP set (ar holo / smg bare / dmr scope);
-   the gunsmith config is FP-only state this layer does not receive. */
+   v6.41 attachments: op._attachByGun[gunId] (or op.attachForGun)
+   when the owner supplies a gunsmith config, else the fixed TP
+   set below. A config change rebuilds the cached gun. */
 var TP_ATTACH={ar:{holo:1},smg:{},dmr:{scope:1},pistol:{},ak:{holo:1},
-  p90:{holo:1},mp7:{holo:1},p340:{holo:1},barrett:{scope:1}};
+  p90:{holo:1},mp7:{holo:1,underbarrel:'vertical'},p340:{holo:1},
+  barrett:{scope:1}};
+function tpAttachFor(op,gunId){
+  var raw=null;
+  if(op._attachByGun&&op._attachByGun[gunId])raw=op._attachByGun[gunId];
+  else if(typeof op.attachForGun==='function')raw=op.attachForGun(gunId);
+  if(!raw)raw=TP_ATTACH[gunId]||{};
+  return TW.normalizeAttach?TW.normalizeAttach(gunId,raw):raw;
+}
 function tpPrebuild(op,gunId){
   if(!TW.GUNS[gunId])gunId='ar';
   if(!op._guns)op._guns={ar:op.gun};
+  var at=tpAttachFor(op,gunId);
+  var atKey=TW.ATTACH_CATS?TW.ATTACH_CATS.map(function(c){return at[c.id];}).join(','):'';
+  if(op._guns[gunId]&&op._guns[gunId].userData._attachKey!==atKey){
+    var old=op._guns[gunId];
+    if(old.parent)old.parent.remove(old);
+    delete op._guns[gunId];
+    if(op.gun===old)op.gun=null;
+  }
   if(!op._guns[gunId]){
-    const at=TP_ATTACH[gunId]||{};
-    const g=TW.buildGunMesh(gunId,
-      {holo:!!at.holo,peq:false,scope:!!at.scope},false);
-    g.position.copy(op.gun.position);g.quaternion.copy(op.gun.quaternion);
+    const g=TW.buildGunMesh(gunId,at,false);
+    g.userData._attachKey=atKey;
+    var ref=op.gun||old;
+    if(ref){g.position.copy(ref.position);g.quaternion.copy(ref.quaternion);}
     g.userData._noMerge=true;g.visible=false;op.chest.add(g);
     /* built while FP-hidden (player switched gun in first person):
        inherit the invisible-shadow material so the TP gun never
@@ -12593,9 +13296,10 @@ TW.animateOperator=function(op,s){
   const gud=op.gun.userData;
   const gripLZ=(gud.gripZ!=null?gud.gripZ:-0.095)+0.025;
   const foreLZ=(gud.foreZ!=null?gud.foreZ:0.30)-0.09;
+  const foreLY=-0.008+(gud.foreY||0);   // v6.41 underbarrel grip height
   const magLZ=(gud.magGroup?gud.magGroup.userData.baseZ:0.055);
   _g1.set(0,-0.10,gripLZ).applyQuaternion(op._gQuat).add(op._gPos);  // grip
-  _g2.set(0.012,-0.008,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);  // handguard top (v6.23 overhand palm)
+  _g2.set(0.012,foreLY,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);  // handguard top (v6.23 overhand palm)
   if(!op._hgPos){op._hgPos=new THREE.Vector3();op._grPos=new THREE.Vector3();}
   op._hgPos.copy(_g2);op._grPos.copy(_g1);
   /* v6.22 stage-branched reload hands. Desired palm targets are
@@ -12619,14 +13323,14 @@ TW.animateOperator=function(op,s){
       const gripW=tpTrack([[0,0],[0.12,1],[0.88,1],[1,0]],
         TW.clamp(s.boltCycleT01||0,0,1));
       knobR();_v8.lerpVectors(_g1,_v8,gripW);
-      L(0.012,-0.008,foreLZ);                       // left stays on forend
+      L(0.012,foreLY,foreLZ);                       // left stays on forend
     }else if(!s.reloading&&op._inspEnv>0.003&&TW.inspectPlan){
       /* inspect: support hand follows the plan's hand offsets
          (scaled into chest space); bolt guns' right hand works
          the knob while the bolt is open */
       const plan=TW.inspectPlan(tpGunId),it=(s.inspectT01||0)*plan.dur;
       const ip=TW.inspectPoseAt(tpGunId,it);
-      L(0.012+ip.hand.x,-0.008+ip.hand.y,foreLZ+ip.hand.z); // v6.30 same scale as mag: palm stays on it
+      L(0.012+ip.hand.x,foreLY+ip.hand.y,foreLZ+ip.hand.z); // v6.30 same scale as mag: palm stays on it
       if(tpGunId==='dmr'||tpGunId==='barrett'){
         const k=TW.clamp(Math.max(GA.boltLift,GA.boltBack)*1.4,0,1);
         knobR();_v8.lerpVectors(_g1,_v8,k);
@@ -12639,10 +13343,10 @@ TW.animateOperator=function(op,s){
         _v1.set(0.04,0.03,-0.01).applyQuaternion(op._gQuat).add(op._gPos);
         _v7.lerp(_v1,sstep(0.42,0.52,rlT));}   // press: slide slams home
       else{L(0.04,0.03,-0.01);
-        _v1.set(0.012,-0.008,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
+        _v1.set(0.012,foreLY,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
         _v7.lerp(_v1,sstep(0.62,1,rlT));}
     }else if(rlStage==='akCharge'){
-      L(0.012,-0.008,foreLZ);                       // left stays on wood
+      L(0.012,foreLY,foreLZ);                       // left stays on wood
       const gripW=tpTrack([[0,0],[0.2,1],[0.82,1],[1,0]],rlT);
       _v8.set(-0.085,0.03,0.055-0.085*GA.boltBack)
         .applyQuaternion(op._gQuat).add(op._gPos); // right hand on charge knob
@@ -12652,10 +13356,10 @@ TW.animateOperator=function(op,s){
         _v1.set(0.075,0.04,0.175).applyQuaternion(op._gQuat).add(op._gPos);
         _v7.lerp(_v1,sstep(0,0.42,rlT));}      // take side charging handle
       else{L(0.075,0.04,0.175-0.09*GA.boltBack);
-        _v1.set(0.012,-0.008,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
+        _v1.set(0.012,foreLY,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
         if(rlT>0.86)_v7.lerp(_v1,sstep(0.86,1,rlT));}
     }else if(rlStage==='hkLock'){
-      if(rlT<0.28){L(0.012,-0.008,foreLZ);
+      if(rlT<0.28){L(0.012,foreLY,foreLZ);
         _v1.set(0.048,0.075,cockZPos).applyQuaternion(op._gQuat).add(op._gPos);
         _v7.lerp(_v1,sstep(0,0.28,rlT));}
       else if(rlT<0.86)L(0.048,0.075+0.013*GA.cockLift,cockZPos);
@@ -12680,15 +13384,15 @@ TW.animateOperator=function(op,s){
         _v1.set(0.055,0.02,0.005).applyQuaternion(op._gQuat).add(op._gPos);
         _v7.lerp(_v1,sstep(0.42,0.52,rlT));}   // palm SLAPS the bolt catch
       else{L(0.055,0.02,0.005);
-        _v1.set(0.012,-0.008,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
+        _v1.set(0.012,foreLY,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
         _v7.lerp(_v1,sstep(0.62,1,rlT));}
     }else if(rlStage==='boltOpen'){
-      L(0.012,-0.008,foreLZ);                       // left waits on forend
+      L(0.012,foreLY,foreLZ);                       // left waits on forend
       const gripW=tpTrack([[0,0],[0.18,1],[0.8,1],[1,0]],rlT);
       knobR();_v8.lerpVectors(_g1,_v8,gripW);  // right lifts+hauls bolt
     }else if(rlStage==='boltClose'){
       L(0.04,-0.12,magLZ);
-      _v1.set(0.012,-0.008,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
+      _v1.set(0.012,foreLY,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
       _v7.lerp(_v1,sstep(0,1,rlT));
       const gripW=tpTrack([[0,0],[0.15,1],[0.85,1],[1,0]],rlT);
       knobR();_v8.lerpVectors(_g1,_v8,gripW);  // right pushes bolt home
@@ -12696,7 +13400,7 @@ TW.animateOperator=function(op,s){
       /* fast: hand to left-rear pouch first, fresh mag tapped flush
          against the left side of the seated mag */
       const topY=tpGunId==='p90'?0.20:-0.20;
-      if(rlT<0.40){L(0.012,-0.008,foreLZ);
+      if(rlT<0.40){L(0.012,foreLY,foreLZ);
         _v7.lerp(_v1.set(-0.24,tpGunId==='p90'?-0.14:-0.30,-0.08),sstep(0,0.40,rlT));}
       else if(rlT<0.52)_v7.set(-0.24,tpGunId==='p90'?-0.14:-0.30,-0.08);
       else{_v7.set(-0.24,tpGunId==='p90'?-0.14:-0.30,-0.08);
@@ -12715,10 +13419,10 @@ TW.animateOperator=function(op,s){
       if(rlT<0.55){L(0.04,-0.12,magLZ);
         _v7.lerp(_v1.set(-0.24,tpGunId==='p90'?-0.14:-0.30,-0.08),sstep(0,0.55,rlT));}
       else{_v7.set(-0.24,tpGunId==='p90'?-0.14:-0.30,-0.08);
-        _v1.set(0.012,-0.008,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
+        _v1.set(0.012,foreLY,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
         _v7.lerp(_v1,sstep(0.55,1,rlT));}
     }else if(rlStage==='magOut'&&tpGunId==='p90'){
-      if(rlT<0.34){L(0.012,-0.008,foreLZ);
+      if(rlT<0.34){L(0.012,foreLY,foreLZ);
         _v1.set(0.03,0.13,magLZ).applyQuaternion(op._gQuat).add(op._gPos);
         _v7.lerp(_v1,sstep(0,0.34,rlT));}      // palm over the top mag
       else if(rlT<0.62){L(0.03,0.13,magLZ);
@@ -12768,7 +13472,7 @@ TW.animateOperator=function(op,s){
         _v7.lerp(_v1,sstep(0.62,1,rlT));}
     }else if(rlStage==='return'){
       L(0.04,-0.10,magLZ);
-      _v1.set(0.012,-0.008,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
+      _v1.set(0.012,foreLY,foreLZ).applyQuaternion(op._gQuat).add(op._gPos);
       _v7.lerp(_v1,sstep(0,1,rlT));
     }else{                                     // legacy: no stage passed
       keyVec(RELOAD_HAND,rt01,_v7);
@@ -16097,6 +16801,149 @@ TW.Bot=class{
 'use strict';
 function sstep01(x){x=TW.clamp(x,0,1);return x*x*(3-2*x);}
 /* ============================================================
+   v6.41 attachment contract (gunsmith categories). weapons.js
+   loads BEFORE this file and owns the real implementation
+   (models + stats); everything below is a defensive fallback
+   that only fills in API pieces weapons.js did not provide, so
+   the gunsmith UI / real-parameter wiring never crashes and
+   keeps working if the weapons side lands later. Schema:
+   {optic,laser,underbarrel,stock,barrel,muzzle,magazine}
+   plus legacy booleans holo/peq/scope derived from it (old
+   ADS / PiP / laser / buildGunMesh readers keep working).
+   Stat deltas/multipliers are deliberately mild (a few %):
+   attachments tune a gun, they do not replace its baseline.
+   ============================================================ */
+(function(){
+  const CATS=[
+    {id:'optic',options:['iron','reddot','holo','scope2','scope34','sniper']},
+    {id:'laser',options:['none','red','green','peq']},
+    {id:'underbarrel',options:['none','vertical','angled','stubby','handstop']},
+    {id:'stock',options:['standard','light','heavy','none']},
+    {id:'barrel',options:['short','standard','long','heavy']},
+    {id:'muzzle',options:['none','suppressor','brake','flash']},
+    {id:'magazine',options:['standard','extended','fast']}];
+  if(!TW.ATTACH_CATS)TW.ATTACH_CATS=CATS;
+  /* per-option display delta + real multipliers (fallback table) */
+  const OPT={
+    optic:{
+      iron:   {d:{mobility:2,accuracy:-2},m:{adsTime:0.94,spread:1.03},zoom:1.18},
+      reddot: {d:{mobility:1,accuracy:3,control:1},m:{adsTime:0.96,spread:0.97},zoom:1.30},
+      holo:   {d:{mobility:2,accuracy:6,control:2},m:{adsTime:0.95,spread:0.95},zoom:1.35},
+      scope2: {d:{mobility:-2,accuracy:4,range:3},m:{adsTime:1.08,spread:0.92},zoom:2.0},
+      scope34:{d:{mobility:-5,accuracy:7,range:8,control:-2},m:{adsTime:1.16,spread:0.88},zoom:3.4},
+      sniper: {d:{mobility:-6,accuracy:8,range:9,control:-2},m:{adsTime:1.28,spread:0.82},zoom:4.5}},
+    laser:{
+      none:{},red:{d:{accuracy:3},m:{spread:0.97}},
+      green:{d:{accuracy:4},m:{spread:0.955}},
+      peq:{d:{mobility:1,accuracy:4},m:{spread:0.96}}},
+    underbarrel:{
+      none:{},
+      vertical:{d:{mobility:-1,control:5},m:{adsTime:1.02,recoil:0.92,spread:0.98}},
+      angled:{d:{mobility:1,control:3},m:{adsTime:0.98,recoil:0.95,spread:0.99}},
+      stubby:{d:{control:2},m:{adsTime:0.99,recoil:0.96}},
+      handstop:{d:{mobility:2,control:1},m:{adsTime:0.96,recoil:0.98}}},
+    stock:{
+      standard:{},
+      light:{d:{mobility:4,control:-3},m:{adsTime:0.94,moveSpeed:1.015,recoil:1.06}},
+      heavy:{d:{mobility:-3,control:5},m:{adsTime:1.05,moveSpeed:0.99,recoil:0.90,spread:0.98}},
+      none:{d:{mobility:5,control:-5},m:{adsTime:0.92,moveSpeed:1.02,recoil:1.12,spread:1.03}}},
+    barrel:{
+      short:{d:{mobility:4,range:-5},m:{adsTime:0.95,moveSpeed:1.01,falloff:0.88,spread:1.02,rpm:1.01}},
+      standard:{},
+      long:{d:{mobility:-3,range:6,accuracy:2},m:{adsTime:1.05,falloff:1.15,spread:0.97,rpm:0.995}},
+      heavy:{d:{mobility:-4,range:5,control:3},m:{adsTime:1.06,moveSpeed:0.99,falloff:1.12,recoil:0.94}}},
+    muzzle:{
+      none:{},
+      suppressor:{d:{mobility:-2,range:-2,control:2},m:{adsTime:1.03,falloff:0.95,recoil:0.96,spread:0.99}},
+      brake:{d:{mobility:-1,control:6},m:{recoil:0.88,spread:1.01}},
+      flash:{d:{control:1},m:{recoil:0.98}}},
+    magazine:{
+      standard:{},
+      extended:{d:{mobility:-2,firepower:4},m:{adsTime:1.02,moveSpeed:0.995,reloadTime:1.05}},
+      fast:{d:{mobility:1,firepower:1},m:{reloadTime:0.82}}}};
+  function fit(gunId){
+    const def=TW.GUNS[gunId]||{},cls=def.cls||'rifle';
+    const legacy=def.attach||{holo:1,peq:1,scope:1};
+    const optic=['iron'];
+    if(legacy.holo)optic.push('reddot','holo');
+    if(legacy.holo||legacy.scope)optic.push('scope2');
+    if(legacy.scope)optic.push('scope34');
+    if(cls==='sniper')optic.push('sniper');
+    if(cls==='pistol')return{optic:optic,laser:['none','red','green','peq'],
+      underbarrel:['none'],stock:['standard'],
+      barrel:['short','standard','long'],
+      muzzle:['none','suppressor','brake','flash'],
+      magazine:['standard','extended','fast']};
+    return{optic:optic,laser:['none','red','green','peq'],
+      underbarrel:['none','vertical','angled','stubby','handstop'],
+      stock:['standard','light','heavy','none'],
+      barrel:cls==='sniper'?['standard','long','heavy']
+        :['short','standard','long','heavy'],
+      muzzle:['none','suppressor','brake','flash'],
+      magazine:['standard','extended','fast']};
+  }
+  if(!TW.attachFit)TW.attachFit=fit;
+  /* sensible per-gun starting build = the pre-v6.41 defaults, so
+     a fresh / migrated player keeps the accepted baseline
+     (DMR/BRF scope -> scope34 keeps the 3.4x PiP they had). */
+  const DEF_OPTIC={ar:'holo',smg:'holo',dmr:'scope34',pistol:'iron',
+    ak:'holo',p90:'holo',mp7:'holo',p340:'holo',barrett:'scope34'};
+  const DEF_LASER={ar:'peq',dmr:'peq',barrett:'peq'};
+  function defaults(gunId){
+    return{optic:DEF_OPTIC[gunId]||'iron',laser:DEF_LASER[gunId]||'none',
+      underbarrel:'none',stock:'standard',barrel:'standard',
+      muzzle:'none',magazine:'standard'};
+  }
+  function legacyOf(a){
+    a.holo=(a.optic==='holo'||a.optic==='reddot');
+    a.scope=(a.optic==='scope34'||a.optic==='sniper');
+    a.peq=(a.laser&&a.laser!=='none');
+    return a;
+  }
+  function normalize(gunId,raw){
+    const f=fit(gunId),out=defaults(gunId);
+    if(raw&&typeof raw==='object'){
+      for(const c of CATS){
+        const v=raw[c.id];
+        if(typeof v==='string'&&f[c.id].includes(v))out[c.id]=v;
+      }
+      /* legacy {holo,peq,scope} (v6.21 save / old callers): only
+         consulted for categories the raw object does not name.
+         scope wins over holo (the old UI allowed both; the new
+         single optic slot keeps the PiP sight). */
+      if(typeof raw.optic!=='string'){
+        if(raw.scope&&f.optic.includes('scope34'))out.optic='scope34';
+        else if(raw.holo&&f.optic.includes('holo'))out.optic='holo';
+        else if(raw.holo===false&&raw.scope===false)out.optic='iron';
+      }
+      if(typeof raw.laser!=='string'&&typeof raw.peq==='boolean')
+        out.laser=raw.peq?'peq':'none';
+    }
+    /* a default that does not fit this gun falls back to the
+       first fitting option rather than an unmountable part */
+    for(const c of CATS)if(!f[c.id].includes(out[c.id]))out[c.id]=f[c.id][0];
+    return legacyOf(out);
+  }
+  if(!TW.normalizeAttach)TW.normalizeAttach=normalize;
+  if(!TW.defaultAttach)TW.defaultAttach=function(gunId){return normalize(gunId,null);};
+  if(!TW.attachStats)TW.attachStats=function(gunId,attach){
+    const a=normalize(gunId,attach),def=TW.GUNS[gunId]||{};
+    const delta={mobility:0,accuracy:0,range:0,control:0,firepower:0};
+    const mult={adsTime:1,moveSpeed:1,spread:1,falloff:1,recoil:1,
+      rpm:1,reloadTime:1};
+    for(const c of CATS){
+      const o=(OPT[c.id]||{})[a[c.id]]||{};
+      if(o.d)for(const k in o.d)delta[k]=(delta[k]||0)+o.d[k];
+      if(o.m)for(const k in o.m)mult[k]*=o.m[k];
+    }
+    for(const k in mult)mult[k]=TW.clamp(mult[k],0.65,1.45);
+    const magAdd=a.magazine==='extended'
+      ?TW.clamp(Math.round((def.mag||30)/3),2,12):0;
+    const zoom=((OPT.optic[a.optic]||{}).zoom)||1.18;
+    return{delta:delta,mult:mult,magAdd:magAdd,zoom:zoom};
+  };
+})();
+/* ============================================================
    PLAYER — MW19-style feel: snappy strafe (crab) with camera
    roll, tactical sprint, slide, dive-to-prone, mount,
    staged reloads, ADS / canted aim, touch controls.
@@ -16124,12 +16971,10 @@ TW.Player=class{
     this.attachByGun=this.loadAttachByGun();
     Object.defineProperty(this,'attach',{enumerable:true,
       get(){return this.attachByGun[this.gunId];},
-      set(v){const fit=(TW.GUNS[this.gunId]||{}).attach||{};
-        this.attachByGun[this.gunId]=
-        {holo:!!(v&&v.holo)&&!!fit.holo,peq:!!(v&&v.peq)&&!!fit.peq,
-         scope:!!(v&&v.scope)&&!!fit.scope};}});
+      set(v){this.attachByGun[this.gunId]=
+        TW.normalizeAttach(this.gunId,v);}});
     this.weapons={};
-    for(const id in TW.GUNS)this.weapons[id]={ammo:TW.GUNS[id].mag,reserve:TW.GUNS[id].reserve,
+    for(const id in TW.GUNS)this.weapons[id]={ammo:this.magCap(id),reserve:TW.GUNS[id].reserve,
       reloadStage:-1,reloadT:0,mode:TW.GUNS[id].auto?'auto':'semi',
       chambered:true,emptyReload:false,reloadKind:null,reloadPlan:null,
       reloadTotal:0,boltCycleT:0};
@@ -16412,7 +17257,7 @@ TW.Player=class{
     for(const id of refill){
       const def=TW.GUNS[id];if(!def)continue;
       const w=this.weapons[id]||(this.weapons[id]={});
-      w.ammo=def.mag;w.reserve=def.reserve;
+      w.ammo=this.magCap(id);w.reserve=def.reserve;
       w.reloadStage=-1;w.reloadT=0;w.chambered=true;
       w.emptyReload=false;w.reloadKind=null;w.reloadMode=null;
       w.reloadPlan=null;w.reloadTotal=0;w.boltCycleT=0;
@@ -16486,53 +17331,119 @@ TW.Player=class{
     });
     document.addEventListener('contextmenu',ev=>ev.preventDefault());
   }
-  /* per-gun attachment configs, persisted under tw-gunsmith-v621.
-     Legacy migration: a pre-v6.21 global config (settings.attach or
-     tw-attach) becomes the starting config of all three guns; with
-     no save at all each gun starts from its own sensible loadout. */
+  /* per-gun attachment configs (v6.41 category schema),
+     persisted under tw-gunsmith-v641. Migration chain:
+     v641 -> v6.21 {holo,peq,scope} per gun -> pre-v6.21 global
+     config -> per-gun defaults. normalizeAttach does the
+     legacy->schema mapping and drops options that do not fit. */
   loadAttachByGun(){
-    const def={ar:{holo:true,peq:true,scope:false},
-               smg:{holo:true,peq:false,scope:false},
-               dmr:{holo:false,peq:true,scope:true},
-               pistol:{holo:false,peq:false,scope:false},
-               ak:{holo:true,peq:false,scope:false},
-               p90:{holo:true,peq:false,scope:false},
-               mp7:{holo:true,peq:false,scope:false},
-               p340:{holo:true,peq:false,scope:false},
-               barrett:{holo:false,peq:true,scope:true}};
-    const norm=(id,v)=>{const d=def[id],fit=TW.GUNS[id].attach||{};
-      return{holo:!!fit.holo&&(v&&typeof v.holo==='boolean'?v.holo:d.holo),
-             peq:!!fit.peq&&(v&&typeof v.peq==='boolean'?v.peq:d.peq),
-             scope:!!fit.scope&&(v&&typeof v.scope==='boolean'?v.scope:d.scope)};};
     const build=src=>{const out={};
-      for(const id of TW.GUN_ORDER)out[id]=norm(id,src&&src[id]);return out;};
+      for(const id of TW.GUN_ORDER)
+        out[id]=TW.normalizeAttach(id,src?src[id]:null);
+      return out;};
     try{
-      const saved=JSON.parse(localStorage.getItem('tw-gunsmith-v621')||'null');
-      if(saved&&(saved.ar||saved.smg||saved.dmr))return build(saved);
+      const saved=JSON.parse(localStorage.getItem('tw-gunsmith-v641')||'null');
+      if(saved&&typeof saved==='object'&&
+         TW.GUN_ORDER.some(id=>saved[id]))return build(saved);
+      const old=JSON.parse(localStorage.getItem('tw-gunsmith-v621')||'null');
+      if(old&&(old.ar||old.smg||old.dmr)){
+        const out=build(old);
+        try{localStorage.setItem('tw-gunsmith-v641',JSON.stringify(out));}catch(e){}
+        return out;
+      }
       const legacy=(TW.Settings&&TW.Settings.attach)||
         JSON.parse(localStorage.getItem('tw-attach')||'null');
       if(legacy&&typeof legacy==='object'){
         const out=build(null);
-        for(const id of['ar','smg','dmr'])out[id]=norm(id,legacy);
+        for(const id of['ar','smg','dmr'])
+          out[id]=TW.normalizeAttach(id,legacy);
         return out;
       }
     }catch(e){/* storage optional (headless / private mode) */}
     return build(null);
   }
   saveAttachByGun(){
-    try{localStorage.setItem('tw-gunsmith-v621',JSON.stringify(this.attachByGun));}catch(e){}
+    try{localStorage.setItem('tw-gunsmith-v641',JSON.stringify(this.attachByGun));}catch(e){}
   }
   attachFor(id){
-    if(!this.attachByGun[id]&&TW.GUNS[id])
-      this.attachByGun[id]={holo:false,peq:false,scope:false};
+    const a=this.attachByGun[id];
+    if(TW.GUNS[id]&&(!a||typeof a.optic!=='string'))
+      this.attachByGun[id]=TW.normalizeAttach(id,a||null);
     return this.attachByGun[id]||this.attach;
   }
-  toggleAttach(key){            // gunsmith: only the selected gun changes
-    const a=this.attachByGun[this.gunId];
-    const fit=(TW.GUNS[this.gunId]||{}).attach||{};
-    if(!fit[key])return false;  // does not fit this gun (e.g. scope on a pistol)
-    a[key]=!a[key];this.saveAttachByGun();
-    return a[key];
+  /* v6.41 real parameters for a gun with its attachments fitted.
+     Single source every gameplay reader below uses (ADS time,
+     move speed, spread, recoil, rpm, reload, mag capacity,
+     damage falloff, optic zoom) and tests measure before/after
+     a gunsmith change. Cached on the exact config. */
+  effectiveStats(gunId){
+    gunId=gunId||this.gunId;
+    const def=TW.GUNS[gunId]||TW.GUNS.ar;
+    const at=this.attachFor(gunId);
+    const key=gunId+'|'+JSON.stringify(at);
+    if(this._effCache&&this._effCache.key===key)return this._effCache.val;
+    let st=null;
+    try{st=TW.attachStats?TW.attachStats(gunId,at):null;}catch(e){st=null;}
+    const mult=Object.assign({adsTime:1,moveSpeed:1,spread:1,falloff:1,
+      recoil:1,rpm:1,reloadTime:1},st&&st.mult);
+    const val={gunId:gunId,attach:at,
+      delta:(st&&st.delta)||{mobility:0,accuracy:0,range:0,control:0,firepower:0},
+      mult:mult,magAdd:(st&&st.magAdd)||0,
+      zoom:(st&&st.zoom)||def.zoom||1.18,
+      adsTime:def.adsTime*mult.adsTime,
+      moveMult:def.moveMult*mult.moveSpeed,
+      spreadHip:def.spreadHip*mult.spread,
+      spreadAds:def.spreadAds*mult.spread,
+      recoil:def.recoil*mult.recoil,
+      backKick:def.backKick*mult.recoil,
+      rpm:def.rpm*mult.rpm,
+      reloadTime:def.reloadTime*mult.reloadTime,
+      mag:def.mag+((st&&st.magAdd)||0),
+      falloff:mult.falloff,range:def.range*mult.falloff};
+    this._effCache={key:key,val:val};
+    return val;
+  }
+  magCap(gunId){return this.effectiveStats(gunId||this.gunId).mag;}
+  /* gunsmith: set one category on ONE gun (default: selected).
+     Validates against attachFit, persists per gun, reconciles
+     the loaded magazine (full stays full on a bigger mag, excess
+     rounds return to reserve on a smaller one — no duped ammo),
+     and rebuilds the FP viewmodel when the held gun changed. */
+  setAttach(cat,option,gunId){
+    gunId=gunId||this.gunId;
+    if(!TW.GUNS[gunId])return false;
+    const fit=TW.attachFit?TW.attachFit(gunId):{};
+    if(!fit[cat]||!fit[cat].includes(option))return false;
+    const before=this.attachFor(gunId);
+    if(before[cat]===option)return true;
+    const oldCap=this.magCap(gunId);
+    const next=Object.assign({},before);next[cat]=option;
+    this.attachByGun[gunId]=TW.normalizeAttach(gunId,next);
+    this._effCache=null;
+    if(cat==='magazine'&&this.weapons&&this.weapons[gunId]){
+      const w=this.weapons[gunId],newCap=this.magCap(gunId);
+      const over=Math.max(0,w.ammo-oldCap);   // chambered +1 kept
+      if(w.ammo>newCap+over){
+        w.reserve+=w.ammo-(newCap+over);w.ammo=newCap+over;
+      }else if(w.ammo>=oldCap&&newCap>oldCap)w.ammo+=newCap-oldCap;
+    }
+    this.saveAttachByGun();
+    if(gunId===this.gunId){
+      if(!this.attach.peq)this.canted=false;
+      if(this.gunMesh&&this.viewGroup)this.buildViewmodel();
+      if(this.game&&this.game.updateAmmoHud)this.game.updateAmmoHud();
+    }
+    return true;
+  }
+  toggleAttach(key){            // legacy compat (holo/peq/scope)
+    const at=this.attachFor(this.gunId);
+    if(key==='holo')
+      return this.setAttach('optic',at.holo?'iron':'holo')&&this.attach.holo;
+    if(key==='peq')
+      return this.setAttach('laser',at.peq?'none':'peq')&&this.attach.peq;
+    if(key==='scope')
+      return this.setAttach('optic',at.scope?'iron':'scope34')&&this.attach.scope;
+    return false;
   }
   buildViewmodel(){
     while(this.viewGroup.children.length)this.viewGroup.remove(this.viewGroup.children[0]);
@@ -16643,8 +17554,25 @@ TW.Player=class{
     };
 
     const layout=TW.GUN_LAYOUT[this.gunId]||TW.GUN_LAYOUT.ar;
-    const gripZ=layout.gripZ,foreZ=layout.foreZ;
-    this._handForeZ=foreZ;
+    const gripZ=layout.gripZ;
+    /* v6.41 support hand follows the fitted underbarrel grip:
+       buildGunMesh reports the hold point as userData.foreZ /
+       foreY (gun-local). Clamped so a wild value can never tear
+       the hand off the guard; pistols keep the two-hand grip.
+       TP support hand is character.js territory (not driven
+       from here) — see v6.41 report. */
+    const ud=this.gunMesh.userData||{};
+    const isPistol=TW.GUNS[this.gunId].cls==='pistol';
+    let foreZ=layout.foreZ,foreDy=0;
+    if(!isPistol&&isFinite(ud.foreZ))
+      foreZ=TW.clamp(ud.foreZ,layout.foreZ-0.07,layout.foreZ+0.12);
+    if(!isPistol&&isFinite(ud.foreY)&&
+       this.attach.underbarrel&&this.attach.underbarrel!=='none'){
+      const palmY=layout.guard.gy+layout.guard.gr*0.82;
+      foreDy=TW.clamp((ud.foreY+0.035)-palmY,-0.085,0.015);
+    }
+    this._handForeZ=foreZ;this._handForeY=isFinite(ud.foreY)?ud.foreY:null;
+    this._handForeDy=foreDy;
 
     /* ================= right hand on pistol grip ================= */
     const handR=new THREE.Group();this.gunMesh.add(handR);this.handRGroup=handR;
@@ -16691,7 +17619,7 @@ TW.Player=class{
        Same grip all three guns, sized to each guard cross-section. */
     const handL=new THREE.Group();handL.position.set(0,-0.12,foreZ);
     this.gunMesh.add(handL);this.handLGroup=handL;this._handLBase=handL.position.clone();
-    const handLIn=new THREE.Group();handLIn.position.set(0,0.12,-foreZ);handL.add(handLIn);
+    const handLIn=new THREE.Group();handLIn.position.set(0,0.12+foreDy,-foreZ);handL.add(handLIn);
     if(pistolCls)handLIn.position.y+=0.064,handLIn.position.z-=0.012; // v6.29 wrap grip
     if(TW.GUNS[this.gunId].cls==='pistol'){
       /* two-hand pistol grip: support palm cups the left/under side
@@ -17229,7 +18157,7 @@ TW.Player=class{
       el.style.display='block';
       el.style.borderRightColor=empty?'#ffb347':'#7dff9a';
       const modeLabel=TW.RELOAD_MODE_LABEL[w.reloadMode]||'正常換彈';
-      txt.textContent=modeLabel+' · '+(empty?'空倉':'膛內有彈 '+(def.mag+1))+
+      txt.textContent=modeLabel+' · '+(empty?'空倉':'膛內有彈 '+(this.magCap()+1))+
         ' · '+(st?st.label:'');
       txt.style.color=empty?'#ffcf8a':'#b9ffd0';
       let done=0;for(let i=0;i<w.reloadStage;i++)done+=w.reloadPlan[i].dur;
@@ -17264,9 +18192,17 @@ TW.Player=class{
      bolt catch, MP5 HK-lock the cocking handle first then slap it
      home, AX50 open/close the bolt — and takes longer. Tactical
      keeps the chambered round and reloads to mag+1. */
+  /* v6.41 magazine attachment scales every reload stage by the
+     same factor (fast mag = faster hands, extended = heavier):
+     stage proportions / choreography unchanged, total = real. */
+  _scaleReloadPlan(w){
+    const m=this.effectiveStats().mult.reloadTime;
+    if(w.reloadPlan&&Math.abs(m-1)>1e-6)
+      for(const st of w.reloadPlan)st.dur*=m;
+  }
   startReload(){
     const w=this.curWeapon(),def=TW.GUNS[this.gunId];
-    const cap=def.mag+(w.chambered?1:0);
+    const cap=this.magCap()+(w.chambered?1:0);
     if(w.ammo>=cap||w.reserve<=0||w.reloadStage>=0||this._swap||this._throw.active||this.meleeT>0)return false;
     this.cancelInspect();
     w.boltCycleT=0;                    // reload supersedes a bolt cycle
@@ -17276,6 +18212,7 @@ TW.Player=class{
        fast dual-hold / throw), same total time, charge rules kept */
     w.reloadMode=TW.pickReloadMode(this.forceReloadMode);
     w.reloadPlan=TW.reloadPlan(this.gunId,w.emptyReload,w.reloadMode);
+    this._scaleReloadPlan(w);
     w.reloadTotal=w.reloadPlan.reduce((a,st)=>a+st.dur,0);
     w.reloadStage=0;w.reloadT=0;w._rlPrevT=0;
     w.magDropped=false;w._magThrown=false;
@@ -17286,7 +18223,7 @@ TW.Player=class{
       ||'拍槍機釋放鈕';
     this.game.hudMsg((TW.RELOAD_MODE_LABEL[w.reloadMode]||'正常換彈')+' · '+
       (w.emptyReload?('空倉 · '+charge):
-      ('膛內有彈，換後 '+(def.mag+1)+' 發')));
+      ('膛內有彈，換後 '+(this.magCap()+1)+' 發')));
     this._updateReloadHud();
     return true;
   }
@@ -17624,8 +18561,9 @@ TW.Player=class{
       &&this.sprintOutT<=0&&!this._throw.active;
     this.sprinting=wantSprint&&e.speed>3.4;
     this._sprintAmt=TW.smooth(this._sprintAmt,this.sprinting?1:0,dt*7);
-    let maxSpeed=4.65*gunDef.moveMult;
-    if(wantSprint)maxSpeed=7.3*gunDef.moveMult;
+    const eff=this.effectiveStats();
+    let maxSpeed=4.65*eff.moveMult;
+    if(wantSprint)maxSpeed=7.3*eff.moveMult;
     if(e.stance===TW.STANCE.CROUCH)maxSpeed=2.45;else if(e.stance===TW.STANCE.PRONE)maxSpeed=1.35; // v6.19 crawl
     if(e.op&&e.op._proneTrans)maxSpeed=Math.min(maxSpeed,1.7); // hands busy going down / getting up
     if(this.ads>0.5)maxSpeed=Math.min(maxSpeed,2.6);
@@ -17635,7 +18573,7 @@ TW.Player=class{
        speed (4.65 m/s) with frantic small steps. Lateral component is
        capped like a real tactical shuffle; forward unchanged, diagonal
        cannot exceed forward speed. Same caps for bots (ai.js). */
-    let latCap=3.55*gunDef.moveMult;  // v6.13 strafe action x1.3, speed up a touch (3.2 -> 3.55)
+    let latCap=3.55*eff.moveMult;  // v6.13 strafe action x1.3, speed up a touch (3.2 -> 3.55)
     if(e.stance===TW.STANCE.CROUCH)latCap=2.2; // v6.13
     else if(e.stance===TW.STANCE.PRONE)latCap=0.85; // v6.19 crawl lateral
     if(this.ads>0.5)latCap=Math.min(latCap,2.55); // v6.13
@@ -17794,7 +18732,7 @@ TW.Player=class{
     const wantAds=(this.adsHeld||this.touch.ads)&&!this.sprinting&&this.slideT<=0&&
       !this.diving&&this.curWeapon().reloadStage<0&&this.inspectT<0&&!this._swap&&
       !(this._throw.active&&!this._throw.released); // prone ADS allowed
-    this.ads=TW.clamp(this.ads+(wantAds?dt/gunDef.adsTime:-dt/(gunDef.adsTime*0.8)),0,1);
+    this.ads=TW.clamp(this.ads+(wantAds?dt/eff.adsTime:-dt/(eff.adsTime*0.8)),0,1);
     /* v6.22 reload progression over the per-gun named-stage plan
        (TW.RELOAD_PLANS). Progress survives interrupts (sprint/slide
        blocks it, switch keeps it on that gun); foley + pose live in
@@ -17809,6 +18747,7 @@ TW.Player=class{
         w.reloadKind=w.emptyReload?'empty':'tactical';
         w.reloadMode=w.reloadMode||TW.pickReloadMode(this.forceReloadMode);
         w.reloadPlan=TW.reloadPlan(this.gunId,w.emptyReload,w.reloadMode);
+        this._scaleReloadPlan(w);
         w.reloadTotal=w.reloadPlan.reduce((a,st)=>a+st.dur,0);
       }
       const blocked=this.sprinting||this.slideT>0||!!this._swap; // reload freezes mid-swap
@@ -17819,7 +18758,7 @@ TW.Player=class{
           const done=w.reloadPlan[w.reloadStage];
           w.reloadT-=done.dur;w._rlPrevT=0;w.reloadStage++;
           if(done.name==='magIn'||done.name==='dualSwap'){
-            const cap=gunDef.mag+(w.emptyReload?0:1);
+            const cap=this.magCap()+(w.emptyReload?0:1);
             const need=Math.max(0,cap-w.ammo),take=Math.min(need,w.reserve);
             w.ammo+=take;w.reserve-=take;g.updateAmmoHud();
           }
@@ -17903,8 +18842,8 @@ TW.Player=class{
       if(w.ammo<=0||!w.chambered){TW.Audio.dryFire();this.fireT=0.3;this.startReload();}
       else if(w.mode==='auto'||!this.triggerHeld||swapBuffered){
         this.shoot();
-        this.fireT=60/gunDef.rpm;
-      }else this.fireT=60/gunDef.rpm;
+        this.fireT=60/eff.rpm;
+      }else this.fireT=60/eff.rpm;
     }
     this.triggerHeld=(this.mouseDown||this.touch.firing);
     /* camera */
@@ -17936,7 +18875,8 @@ TW.Player=class{
       w.chambered=false;w.boltCycleT=def.boltCycle||1;this._boltEvents={};
     }else w.chambered=w.ammo>0;
     const semi=w.mode==='semi';
-    const spread=TW.lerp(def.spreadHip,def.spreadAds,this.ads)
+    const eff=this.effectiveStats();   // v6.41 fitted parameters
+    const spread=TW.lerp(eff.spreadHip,eff.spreadAds,this.ads)
       *(this.mounted?0.45:1)*(e.speed>3?1.7:e.speed>0.6?1.25:1)
       *(e.stance===TW.STANCE.PRONE?0.6:e.stance===TW.STANCE.CROUCH?0.8:1)*(this.canted?0.8:1)
       *(this.slideT>0?2.1:1)
@@ -17954,7 +18894,8 @@ TW.Player=class{
       this.gunMesh.localToWorld(muzzle);
     }else muzzle.copy(eye);
     g.fireBullet(e,{x:eye.x,y:eye.y,z:eye.z},dir,def,
-      {muzzle:muzzle,fromPlayer:true,dmgMult:semi?1.14:1});
+      {muzzle:muzzle,fromPlayer:true,dmgMult:semi?1.14:1,
+       falloffMult:eff.falloff,rangeMult:eff.falloff});
     /* ---- v6.20 recoil (LAU): NO muzzle climb — the whole gun+hands slam
        straight BACK into the shoulder; pitch keeps only a ~20% residual
        micro-jump. Per-shot magnitude still randomises ±35% with occasional
@@ -17973,9 +18914,9 @@ TW.Player=class{
     const climb=1+Math.min(burstIdx,14)*0.05
       +(burstIdx>0&&Math.random()<0.3?TW.rand(0.1,0.3):0); // uneven steps up
     const mult=(this.ads>0.5?1.05:0.92)*(this.mounted?0.5:1)*(semi?0.9:1);
-    const rec=def.recoil*factor*climb*mult;
+    const rec=eff.recoil*factor*climb*mult;
     const yawInc=(def.yawBias*TW.rand(0.2,1.1)+TW.rand(-1,1)*0.85)
-      *def.yawKick*factor*climb*mult;
+      *def.yawKick*eff.mult.recoil*factor*climb*mult;
     this.pitch=TW.clamp(this.pitch+rec,-1.45,1.45);
     this.yaw+=yawInc;
     this._recVel+=rec*17;                                // camera micro-jump (scaled down with rec)
@@ -17988,7 +18929,7 @@ TW.Player=class{
        SMG snappy, DMR soft+heavy with a long return. */
     /* first-shot bonus is tamed for the slam itself (x0.88) so a DMR
        opener peaks ~0.12 m, not 0.14+; pitch/yaw keep the full bonus */
-    const back=def.backKick*Math.min(factor*(burstIdx===0?0.88:1),1.55)
+    const back=eff.backKick*Math.min(factor*(burstIdx===0?0.88:1),1.55)
       *(this.mounted?0.55:1);
     this._settleK=def.settleK;this._settleC=def.settleC;
     const om=Math.sqrt(def.settleK),zeta=def.settleC/(2*om);
@@ -17999,7 +18940,7 @@ TW.Player=class{
        full second one — sustained fire rides back, it doesn't stack to
        0.17 m. Based on current oscillation amplitude (pos + vel phase). */
     const amp=Math.hypot(this._settlePos,this._settleVel/om);
-    const sat=TW.clamp(1-amp/(def.backKick*1.3),0.25,1);
+    const sat=TW.clamp(1-amp/(eff.backKick*1.3),0.25,1);
     this._settleVel+=back*sat*om/Math.max(0.2,peakF);
     /* hand tremor scales with the slam: DMR shakes longer + slower */
     this._tremorDur=TW.clamp(back*3.2,0.12,0.4);
@@ -18129,7 +19070,11 @@ TW.Player=class{
          scope any more (was whole-screen 3.4x FOV + 97% black mask =
          LAU's black picture). Outside the lens stays normal vision;
          game.js renders the magnified circle. Slight 1.06 settle only. */
-      zoom=this.attach.scope?1.06:this.attach.holo?def.zoom:1.18;
+      const optic=this.attach.optic||(this.attach.scope?'scope34':
+        this.attach.holo?'holo':'iron');
+      zoom=(optic==='scope34'||optic==='sniper')?1.06
+        :optic==='scope2'?2.0
+        :(optic==='holo'||optic==='reddot')?def.zoom:1.18;
       if(this.canted)zoom=1.12;
     }
     const baseFov=(TW.Settings.fov||78)+(this.sprinting?4:0);
@@ -18140,9 +19085,12 @@ TW.Player=class{
     const targetFov=baseFov/Math.pow(zoom,this.ads)-this.fovPunch*2.7-narrow;
     if(Math.abs(cam.fov-targetFov)>0.02){cam.fov=TW.smooth(cam.fov,targetFov,dt*16);cam.updateProjectionMatrix();}
     g.scopeOverlay(false);   // v6.23: black scope mask retired (PiP)
-    this._scopeAmt=(this.attach.scope&&!this.canted&&!TW.Settings.thirdPerson)
+    const pipOptic=this.attach.optic==='scope34'||this.attach.optic==='sniper';
+    this._scopeAmt=(pipOptic&&!this.canted&&!TW.Settings.thirdPerson)
       ?TW.clamp((this.ads-0.55)/0.45,0,1):0;
-    this._scopeMag=3.4;
+    /* PiP magnification follows the fitted optic: scope34 = the
+       accepted 3.4x, sniper optic higher (scope2 stays main-view) */
+    this._scopeMag=this.effectiveStats().zoom||3.4;
   }
   /* v6.22 reload choreography by NAMED stage (TW.RELOAD_PLANS).
      Hand offsets are gun-local from the foregrip base (+X = screen
@@ -19090,6 +20038,14 @@ TW.Player=class{
       const laser=this.gunMesh.userData.laser,dot=this.gunMesh.userData.laserDot;
       laser.visible=this.attach.peq;
       if(laser.visible){
+        const col=this.attach.laser==='green'?0x39ff88:0xff3b30;
+        for(const o of[laser,dot])if(o&&o.material&&o.material.color){
+          if(!o.userData._laserTinted){o.material=o.material.clone();
+            o.userData._laserTinted=true;}
+          o.material.color.setHex(col);
+        }
+      }
+      if(laser.visible){
         const origin=new THREE.Vector3();
         laser.getWorldPosition(origin);
         const dir=new THREE.Vector3(-Math.sin(this.yaw)*Math.cos(this.pitch),
@@ -19239,6 +20195,27 @@ TW.UI_ICONS={
     '<circle cx="40.5" cy="24" r="3.6"/><circle cx="40.5" cy="24" r="1.4" fill="currentColor" stroke="none"/>'+
     '<path d="M20.5 16V9.5h7.5V16M24.2 5.5v4M21 7.5h6.5" opacity=".9"/>'+
     '<path d="M16.5 32v5M31 32v5M12.5 40.5h23M8 21v6" opacity=".85"/>',
+  /* v6.41 配件選項小圖示（分類列選項卡） */
+  att_iron:'<path d="M10 38h28M14 38V26M34 38V26M24 38V20"/><circle cx="24" cy="14" r="3"/><path d="M8 44h32"/>',
+  att_reddot:'<rect x="13" y="10" width="22" height="20" fill="currentColor" fill-opacity=".14"/><circle cx="24" cy="20" r="2.4" fill="currentColor" stroke="none"/><path d="M18 30v6M30 30v6M12 40h24"/>',
+  att_scope2:'<path d="M6 20h8l3-3h14l3 3h8v8h-8l-3 3H17l-3-3H6z" fill="currentColor" fill-opacity=".14"/><circle cx="38" cy="24" r="3"/><path d="M20 32v6M28 32v6M14 42h20M24 17v-5"/>',
+  att_laser:'<rect x="7" y="17" width="17" height="14" fill="currentColor" fill-opacity=".14"/><path d="M24 24h17" stroke-dasharray="3.5 2.2"/><circle cx="44" cy="24" r="2" fill="currentColor" stroke="none"/><path d="M12 31v6M19 31v6M9 41h16"/>',
+  att_none:'<circle cx="24" cy="24" r="13"/><path d="M15 33L33 15"/>',
+  att_grip_v:'<path d="M8 12h32M20 12v22l4 4 4-4V12" fill="currentColor" fill-opacity=".14"/><path d="M20 20h8M20 27h8"/>',
+  att_grip_a:'<path d="M8 12h32M18 12l6 20 6 2 2-22" fill="currentColor" fill-opacity=".14"/><path d="M21 21l7 1"/>',
+  att_grip_s:'<path d="M8 12h32M20 12v13l4 4 4-4V12" fill="currentColor" fill-opacity=".14"/>',
+  att_handstop:'<path d="M8 14h32M28 14v12l-8 6M12 38h24"/>',
+  att_stock:'<path d="M6 16h22l12 6v12l-8-2-4-8H12l-6 6z" fill="currentColor" fill-opacity=".14"/><path d="M12 24h16"/>',
+  att_stock_light:'<path d="M6 16h20l12 5v10l-7-1-4-7H12l-6 5z"/><path d="M16 20l6 6M22 20l-6 6" opacity=".7"/>',
+  att_barrel:'<path d="M4 22h34M4 28h34M38 20v10M10 22v-4h8v4" fill="currentColor" fill-opacity=".12"/>',
+  att_barrel_short:'<path d="M4 22h22M4 28h22M26 20v10M34 18l6 7-6 7" opacity=".9"/>',
+  att_barrel_long:'<path d="M2 22h40M2 28h40M42 20v10"/>',
+  att_muzzle_supp:'<rect x="8" y="18" width="30" height="12" rx="5" fill="currentColor" fill-opacity=".16"/><path d="M16 18v12M24 18v12M32 18v12"/>',
+  att_muzzle_brake:'<rect x="10" y="19" width="24" height="10" fill="currentColor" fill-opacity=".14"/><path d="M16 19v10M23 19v10M30 19v10M38 21l6-3M38 27l6 3"/>',
+  att_muzzle_flash:'<path d="M8 21h18M8 27h18M26 19l8 5-8 5M36 16l6 8-6 8"/>',
+  att_mag:'<path d="M18 8h13l-2 30H16z" fill="currentColor" fill-opacity=".14"/><path d="M17 17h13M16.5 26h12.5"/>',
+  att_mag_ext:'<path d="M18 5h13l-2 38H16z" fill="currentColor" fill-opacity=".16"/><path d="M17 14h13M16.5 24h12.5M16 34h12"/>',
+  att_mag_fast:'<path d="M16 8h12l-2 28H14z" fill="currentColor" fill-opacity=".14"/><path d="M36 10l-7 12h6l-5 12 12-15h-7l6-9z"/>',
   /* 互動手掌（戰役提示圖示，僅換圖不動邏輯） */
   hand:'<path d="M15.5 24V11a3 3 0 0 1 6 0v11M21.5 22V8.5a3 3 0 0 1 6 0V22M27.5 22V10.5a3 3 0 0 1 6 0V24"/>'+
     '<path d="M33.5 24v-9a3 3 0 0 1 6 0v13.5c0 8.2-5 13.5-12.5 13.5-5.8 0-8.9-2.3-12-7.2L10.6 27c-1-1.8-.2-4 1.7-4.6 1.4-.5 2.9.1 3.7 1.4l2.5 3.7" fill="currentColor" fill-opacity=".16"/>'+
@@ -19287,11 +20264,19 @@ TW.gunStatBars=function(gd,at){
     control:clamp(102-gd.recoil*4200-gd.kick*7-Math.max(0,gd.rpm-500)*0.02),
     firepower:clamp(Math.sqrt(gd.dmg*Math.min(gd.rpm,900))/2.6+gd.mag*0.3),
   };
-  const delta={mobility:0,accuracy:0,range:0,control:0,firepower:0};
+  let delta={mobility:0,accuracy:0,range:0,control:0,firepower:0};
   at=at||{};
-  if(at.holo){delta.accuracy+=6;delta.mobility+=2;delta.control+=2;}
-  if(at.peq){delta.accuracy+=4;delta.mobility+=1;}
-  if(at.scope){delta.range+=8;delta.accuracy+=7;delta.mobility-=5;delta.control-=2;}
+  /* v6.41: bars show the SAME delta attachStats applies for real */
+  try{
+    const st=TW.attachStats?TW.attachStats(gd.id,
+      TW.normalizeAttach?TW.normalizeAttach(gd.id,at):at):null;
+    if(st&&st.delta)delta=Object.assign(delta,st.delta);
+  }catch(e){/* display only: never break the menu */}
+  if(!at.optic){ /* legacy config with no stats API */
+    if(at.holo){delta.accuracy+=6;delta.mobility+=2;delta.control+=2;}
+    if(at.peq){delta.accuracy+=4;delta.mobility+=1;}
+    if(at.scope){delta.range+=8;delta.accuracy+=7;delta.mobility-=5;delta.control-=2;}
+  }
   const rows=[['mobility','機動性 MOBILITY'],['accuracy','精準度 ACCURACY'],
     ['range','射程 RANGE'],['control','控制力 CONTROL'],
     ['firepower','火力 FIREPOWER']];
@@ -19303,6 +20288,64 @@ TW.gunStatBars=function(gd,at){
       '<span class="stat-bar"><span class="stat-fill" style="width:'+v+'%"></span></span>'+
       '<span class="stat-delta '+dCls+'">'+v+' ('+dTxt+')</span></div>';
   }).join('')+'</div>';
+};
+/* ---- v6.41 gunsmith category UI helpers ----
+   Names are authored in Traditional Chinese (the DOM source
+   language); i18n.js dictionary-scans them into the chosen
+   game language (att_* keys, nine languages). */
+TW.ATTACH_CAT_ZH={optic:'瞄準鏡',laser:'雷射',underbarrel:'下握把',
+  stock:'槍托',barrel:'槍管',muzzle:'槍口',magazine:'彈匣'};
+TW.ATTACH_OPT_ZH={
+  optic:{iron:'機械瞄具',reddot:'紅點瞄準鏡',holo:'全息紅點瞄準鏡',
+    scope2:'2倍瞄準鏡',scope34:'3.4倍瞄準鏡',sniper:'狙擊高倍鏡'},
+  laser:{none:'無雷射',red:'紅色雷射',green:'綠色雷射',peq:'PEQ 戰術激光盒'},
+  underbarrel:{none:'無下握把',vertical:'垂直握把',angled:'斜角握把',
+    stubby:'短握把',handstop:'手擋'},
+  stock:{standard:'標準槍托',light:'輕量槍托',heavy:'重型槍托',none:'無槍托'},
+  barrel:{short:'短槍管',standard:'標準槍管',long:'長槍管',heavy:'重槍管'},
+  muzzle:{none:'無槍口裝置',suppressor:'消音器',brake:'制退器',flash:'消焰器'},
+  magazine:{standard:'標準彈匣',extended:'擴容彈匣',fast:'快速彈匣'}};
+TW.attachIconName=function(cat,opt){
+  if(cat==='optic')return{iron:'att_iron',reddot:'att_reddot',holo:'holo',
+    scope2:'att_scope2',scope34:'scope',sniper:'scope'}[opt]||'att_reddot';
+  if(cat==='laser')return opt==='none'?'att_none':opt==='peq'?'peq':'att_laser';
+  if(cat==='underbarrel')return{none:'att_none',vertical:'att_grip_v',
+    angled:'att_grip_a',stubby:'att_grip_s',handstop:'att_handstop'}[opt]||'att_grip_v';
+  if(cat==='stock')return opt==='none'?'att_none':
+    opt==='light'?'att_stock_light':'att_stock';
+  if(cat==='barrel')return opt==='short'?'att_barrel_short':
+    opt==='long'?'att_barrel_long':'att_barrel';
+  if(cat==='muzzle')return{none:'att_none',suppressor:'att_muzzle_supp',
+    brake:'att_muzzle_brake',flash:'att_muzzle_flash'}[opt]||'att_none';
+  if(cat==='magazine')return{standard:'att_mag',extended:'att_mag_ext',
+    fast:'att_mag_fast'}[opt]||'att_mag';
+  return 'att_none';
+};
+/* one-line build summary (gun cards / HUD / loadout): optic
+   always named, other categories only when non-default */
+TW.attachSummaryText=function(at,gunId){
+  if(!at)return '';
+  if(!at.optic){ /* legacy shape */
+    const p=[at.holo?'全息':null,at.peq?'PEQ':null,
+      at.scope?'高倍鏡':null].filter(Boolean);
+    return p.length?p.join(' · '):'機械瞄具';
+  }
+  const parts=[{iron:'機械瞄具',reddot:'紅點',holo:'全息',scope2:'2倍鏡',
+    scope34:'3.4倍鏡',sniper:'狙擊鏡'}[at.optic]||at.optic];
+  if(at.laser&&at.laser!=='none')
+    parts.push({red:'紅雷射',green:'綠雷射',peq:'PEQ'}[at.laser]||at.laser);
+  if(at.underbarrel&&at.underbarrel!=='none')
+    parts.push(TW.ATTACH_OPT_ZH.underbarrel[at.underbarrel]||at.underbarrel);
+  if(at.stock&&at.stock!=='standard')
+    parts.push({light:'輕托',heavy:'重托',none:'無托'}[at.stock]||at.stock);
+  if(at.barrel&&at.barrel!=='standard')
+    parts.push({short:'短管',long:'長管',heavy:'重管'}[at.barrel]||at.barrel);
+  if(at.muzzle&&at.muzzle!=='none'&&
+     !(TW.ATTACH_BASE_MUZZLE&&gunId&&TW.ATTACH_BASE_MUZZLE[gunId]===at.muzzle))
+    parts.push({suppressor:'消音',brake:'制退',flash:'消焰'}[at.muzzle]||at.muzzle);
+  if(at.magazine&&at.magazine!=='standard')
+    parts.push({extended:'擴容匣',fast:'快速匣'}[at.magazine]||at.magazine);
+  return parts.join(' · ');
 };
 /* Swap icon artwork inside existing controls only. No id, class,
    listener or layout-customiser state is touched; safe to re-run. */
@@ -19650,9 +20693,7 @@ TW.Game=class{
     /* a gun added to TW.GUNS before player.js knows it still gets a
        per-gun config entry here, so attachFor/toggleAttach never
        fall back to another gun's config or crash */
-    if(!this.player.attachByGun[id])
-      this.player.attachByGun[id]={holo:false,peq:false,scope:false};
-    return this.player.attachByGun[id];
+    return this.player.attachFor(id);   // v6.41 normalize/default
   }
   gunStatsText(gd){
     const parts=[];
@@ -19850,26 +20891,82 @@ TW.Game=class{
     document.getElementById('match-sec').style.display=embedded?'none':'';
     document.getElementById('match-actions').style.display=embedded?'none':'';
   }
+  /* v6.41 category rows: one row per attachment category that
+     fits the selected gun with a real choice; option cards are
+     real <button>s (menu touch role lets the browser click fire
+     on a tap — no touchstart interception, the v6.20 lesson).
+     Rebuilt only when the gun changes; selection/delta labels
+     update in place so scroll position survives a tap. */
+  buildAttachUI(gunId){
+    const col=document.getElementById('attach-col');
+    if(!col)return;
+    col.innerHTML='';this._attachUiGun=gunId;
+    const fit=TW.attachFit?TW.attachFit(gunId):{};
+    for(const cat of(TW.ATTACH_CATS||[])){
+      const opts=fit[cat.id]||cat.options||[];
+      if(opts.length<2)continue;      // no choice = no row
+      const row=document.createElement('div');
+      row.className='attach-cat';row.dataset.cat=cat.id;
+      const head=document.createElement('div');
+      head.className='attach-cat-name';
+      head.textContent=TW.ATTACH_CAT_ZH[cat.id]||cat.id;
+      row.appendChild(head);
+      const wrap=document.createElement('div');
+      wrap.className='attach-opts';
+      for(const opt of opts){
+        const b=document.createElement('button');
+        b.type='button';b.className='attach-opt';
+        b.dataset.cat=cat.id;b.dataset.option=opt;
+        b.setAttribute('aria-pressed','false');
+        b.innerHTML=TW.uiIcon(TW.attachIconName(cat.id,opt),'attach-opt-icon')+
+          '<span class="attach-opt-name"></span>'+
+          '<span class="attach-opt-delta"></span>';
+        b.querySelector('.attach-opt-name').textContent=
+          (TW.ATTACH_OPT_ZH[cat.id]||{})[opt]||opt;
+        wrap.appendChild(b);
+      }
+      row.appendChild(wrap);col.appendChild(row);
+    }
+  }
   refreshAttachPreview(){
-    /* v6.21 preview + toggles show the SELECTED gun's own config only */
+    /* preview + category rows show the SELECTED gun's own config */
     const sel=this.player.gunId,at=this.ensureAttach(sel);
+    if(this._attachUiGun!==sel||
+       !document.querySelector('#attach-col .attach-opt'))
+      this.buildAttachUI(sel);
     if(this.previewGun)this.scene.remove(this.previewGun);
     this.previewGun=TW.buildGunMesh(sel,at,false);
     this.previewGun.position.set(0,1.5,24);
     this.previewGun.rotation.y=0.7;
     this.previewGun.scale.set(2.6,2.6,2.6);
     this.scene.add(this.previewGun);
-    document.querySelectorAll('[data-attach]').forEach(el=>{
-      const on=!!at[el.dataset.attach];
+    /* option cards: selected state + net stat delta vs current
+       build (green up / red down, same delta the bars apply) */
+    let curDelta=null;
+    try{const st=TW.attachStats&&TW.attachStats(sel,at);
+      curDelta=st&&st.delta;}catch(e){}
+    document.querySelectorAll('#attach-col .attach-opt').forEach(el=>{
+      const on=at[el.dataset.cat]===el.dataset.option;
       el.classList.toggle('on',on);
-      const st=el.querySelector('.at-state');
-      if(st)st.textContent=on?'ON 已裝':'OFF';
+      el.setAttribute('aria-pressed',on?'true':'false');
+      const dEl=el.querySelector('.attach-opt-delta');
+      if(!dEl)return;
+      if(on||!curDelta||!TW.attachStats){dEl.textContent=on?'ON 已裝':'';
+        dEl.className='attach-opt-delta'+(on?' on':'');return;}
+      const hypo=Object.assign({},at);hypo[el.dataset.cat]=el.dataset.option;
+      let hd=null;
+      try{const st=TW.attachStats(sel,TW.normalizeAttach?
+        TW.normalizeAttach(sel,hypo):hypo);hd=st&&st.delta;}catch(e){}
+      if(!hd){dEl.textContent='';return;}
+      const net=['mobility','accuracy','range','control','firepower']
+        .reduce((a,k)=>a+((hd[k]||0)-(curDelta[k]||0)),0);
+      dEl.textContent=net>0?'+'+net:net<0?String(net):'±0';
+      dEl.className='attach-opt-delta '+(net>0?'up':net<0?'down':'flat');
     });
     const gd=TW.GUNS[sel]||{name:sel};
     const label=document.getElementById('attach-gun-name');
     if(label)label.textContent=gd.name;
-    const parts=[at.holo?'全息':null,at.peq?'PEQ':null,at.scope?'高倍鏡':null].filter(Boolean);
-    const attachText=parts.length?parts.join(' · '):'機械瞄具';
+    const attachText=TW.attachSummaryText(at,sel);
     const mpName=document.getElementById('mp-gun-name');
     if(mpName)mpName.textContent=gd.name;
     const mpAt=document.getElementById('mp-gun-attach');
@@ -19880,9 +20977,8 @@ TW.Game=class{
     if(gsStats)gsStats.innerHTML='<span class="gunsmith-stats-text">'+this.gunStatsText(gd)+' · 配件：'+attachText+'</span>'+TW.gunStatBars(gd,at);
     document.querySelectorAll('.gun-card').forEach(card=>{
       const a=this.ensureAttach(card.dataset.gun);
-      const cp=[a.holo?'全息':null,a.peq?'PEQ':null,a.scope?'高倍鏡':null].filter(Boolean);
       const sub=card.querySelector('.gun-attach');
-      if(sub)sub.textContent='配件：'+(cp.length?cp.join(' · '):'機械瞄具');
+      if(sub)sub.textContent='配件：'+TW.attachSummaryText(a,card.dataset.gun);
       card.classList.toggle('sel',card.dataset.gun===sel);
     });
     /* v6.25 gunsmith stage rebuilds with the same gun + attachments
@@ -20180,14 +21276,16 @@ TW.Game=class{
         this.refreshLoadoutUI();
       };
     });
-    document.querySelectorAll('[data-attach]').forEach(el=>{
-      el.onclick=()=>{
-        /* v6.21 toggle applies to the selected gun only + persists per gun */
-        this.ensureAttach(this.player.gunId);
-        this.player.toggleAttach(el.dataset.attach);
+    /* v6.41 category option cards: one delegated click handler
+       (real touch tap in #menu fires click; see buildAttachUI) */
+    const attachCol=document.getElementById('attach-col');
+    if(attachCol)attachCol.onclick=ev=>{
+      const el=ev.target.closest?ev.target.closest('.attach-opt'):null;
+      if(!el||el.disabled)return;
+      this.ensureAttach(this.player.gunId);
+      if(this.player.setAttach(el.dataset.cat,el.dataset.option))
         this.refreshAttachPreview();
-      };
-    });
+    };
     /* feel settings toggles (damage numbers / vibration), persisted */
     const syncSettings=()=>{
       document.querySelectorAll('[data-setting]').forEach(el=>{
@@ -20705,6 +21803,9 @@ TW.Game=class{
   }
   attachOperator(e){
     e.op=TW.buildOperator(e.team,e.skinId); // v6.35 per-match skin
+    /* v6.41 TP gun wears the player's fitted attachments
+       (character.js rebuilds its cached gun on config change) */
+    if(e.isPlayer&&this.player)e.op._attachByGun=this.player.attachByGun;
     e.op.root.position.set(e.pos.x,e.pos.y,e.pos.z);
     e.op.root.rotation.y=e.yaw;
     this.scene.add(e.op.root);
@@ -21219,8 +22320,9 @@ Object.assign(TW.Game.prototype,{
   fireBullet(shooter,origin,dir,def,opts){
     opts=opts||{};
     shooter.lastShotT=this.time;
-    const worldHit=this.world.raycast(origin,dir,def.range);
-    let bestT=worldHit?worldHit.t:def.range,bestEnt=null,bestHead=false,bestTarget=null;
+    const range=def.range*(opts.rangeMult||1);
+    const worldHit=this.world.raycast(origin,dir,range);
+    let bestT=worldHit?worldHit.t:range,bestEnt=null,bestHead=false,bestTarget=null;
     for(const e of this.entities){
       if(e===shooter||!e.alive||e.team===shooter.team)continue;
       const hit=this.rayVsEntity(origin,dir,e,bestT);
@@ -21275,7 +22377,8 @@ Object.assign(TW.Game.prototype,{
     }
     if(shooter.isPlayer)this.rangeShots++;
     if(bestEnt){
-      const fall=bestT>26?TW.clamp(1-(bestT-26)/90,0.45,1):1;
+      const fm=opts.falloffMult||1;   // v6.41 fitted barrel/muzzle
+      const fall=bestT>26*fm?TW.clamp(1-(bestT-26*fm)/(90*fm),0.45,1):1;
       const dmg=def.dmg*(opts.dmgMult||1)*fall*(bestHead?def.headMult:1);
       this.fx.impact(end,null,bestHead?'flesh-head':'flesh');
       this.damage(bestEnt,dmg,shooter,bestHead,dir);
@@ -21418,8 +22521,10 @@ Object.assign(TW.Game.prototype,{
     while(this.droppedGuns.length>=TW.DROP_GUN.max)
       this.removeDroppedGun(this.droppedGuns[0]);
     const cls=TW.gunClass(gunId);
-    const attach=opts.attach||{holo:cls!=='sniper',peq:false,
-      scope:cls==='sniper'};
+    const attach=opts.attach||(TW.normalizeAttach
+      ?TW.normalizeAttach(gunId,{holo:cls!=='sniper',peq:false,
+        scope:cls==='sniper'})
+      :{holo:cls!=='sniper',peq:false,scope:cls==='sniper'});
     const mesh=TW.buildGunMesh(gunId,attach,false);
     const side=Math.random()<0.5?-1:1;
     const finalRot={x:TW.rand(-0.08,0.08),
@@ -21897,7 +23002,7 @@ Object.assign(TW.Game.prototype,{
     /* v6.40 low-ammo danger state (colour owned by CSS .danger);
        threshold scales with magazine size so 5-round snipers are
        not permanently red. Presentation only. */
-    const low=w.ammo<=Math.max(1,Math.ceil(def.mag*0.25));
+    const low=w.ammo<=Math.max(1,Math.ceil(this.player.magCap()*0.25));
     magEl.classList.toggle('danger',low);
     magEl.classList.toggle('ammo-empty',w.ammo<=0);
     const br=document.getElementById('bottom-right');
@@ -21908,10 +23013,10 @@ Object.assign(TW.Game.prototype,{
       this._hudIconGun=this.player.gunId;
       iconHolder.innerHTML=TW.weaponSilhouette(this.player.gunId);
     }
-    const at=this.player.attachFor(this.player.gunId);   // v6.21 this gun's own config
+    const at=this.player.attachFor(this.player.gunId);   // this gun's own config
+    const atTxt=TW.attachSummaryText?TW.attachSummaryText(at,this.player.gunId):'';
     document.getElementById('gun-name').textContent=def.name+
-      (at.holo?' · 全息':'')+(at.peq?' · PEQ':'')+
-      (at.scope?' · 高倍鏡':'')+
+      (atTxt?' · '+atTxt:'')+
       ' · '+(def.boltAction?'BOLT 栓動':w.mode==='auto'?'AUTO 全自動':'SEMI 半自動');
     document.getElementById('grenades').innerHTML=
       TW.uiIcon('grenade','hud-grenade-icon')+
