@@ -1389,6 +1389,12 @@
     rgba(200,255,220,.9) 100%)}
   @media (prefers-reduced-motion:reduce){
     #nvg-overlay .nvg-noise{animation:none}}
+
+  #cutscene-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+  .cutscene-card{text-align:left;padding:12px 14px;cursor:pointer;background:rgba(10,22,14,.92);color:#eaffef;border:1px solid rgba(57,255,136,.35)}
+  .cutscene-card .cs-ch{display:block;font-size:11px;letter-spacing:.18em;opacity:.75}
+  .cutscene-card .cs-name{display:block;font-size:16px;font-weight:800;margin:3px 0}
+  .cutscene-card .cs-play{display:block;font-size:12px;color:#7dff9a}
 </style>
 </head>
 <body>
@@ -1404,6 +1410,7 @@
     <button class="folder-tab" data-tab="gunsmith" data-i18n="tab_gunsmith" role="tab" aria-selected="false">槍匠<small>GUNSMITH</small></button>
     <button class="folder-tab" data-tab="settings" data-i18n="tab_settings" role="tab" aria-selected="false">設置<small>SETTINGS</small></button>
     <button class="folder-tab" data-tab="campaign" data-i18n="tab_campaign" role="tab" aria-selected="false">戰役模式<small>CAMPAIGN</small></button>
+    <button class="folder-tab" data-tab="cutscenes" data-i18n="tab_cutscenes" role="tab" aria-selected="false">過場動畫<small>CUTSCENES</small></button>
   </div>
 
   <div class="folder-panel active" id="tab-multiplayer" role="tabpanel">
@@ -1447,6 +1454,7 @@
       <button class="gun-cat-tab" data-cat="marksman" role="tab" aria-selected="false">射手步槍<small>MARKSMAN RIFLES</small></button>
       <button class="gun-cat-tab" data-cat="sniper" role="tab" aria-selected="false">狙擊槍<small>SNIPER RIFLES</small></button>
       <button class="gun-cat-tab" data-cat="pistol" role="tab" aria-selected="false">手槍<small>PISTOLS</small></button>
+      <button class="gun-cat-tab" data-cat="launcher" role="tab" aria-selected="false">火箭筒<small>LAUNCHERS</small></button>
     </div>
     <div id="gun-cards" style="margin-top:10px"></div>
     <div class="gunsmith-grid">
@@ -1510,6 +1518,10 @@
       </div>
     </div>
     <div class="campaign-rail" id="campaign-rail" role="listbox" aria-label="章節選擇 CHAPTERS"></div>
+  </div>
+  <div class="folder-panel" id="tab-cutscenes" role="tabpanel">
+    <div class="sec-label">過場動畫 CUTSCENES · 點擊播放，播完返回此欄</div>
+    <div id="cutscene-list"></div>
   </div>
 </div>
 
@@ -1721,6 +1733,7 @@ tab_multiplayer:['MULTIPLAYER','多人對戰','多人对战','MEHRSPIELER','MULT
 tab_gunsmith:['GUNSMITH','槍匠','枪匠','WAFFENSCHMIED','ARMERÍA','ガンスミス','총기 개조','ARMURERIE','ARMERIA'],
 tab_settings:['SETTINGS','設置','设置','EINSTELLUNGEN','AJUSTES','設定','설정','PARAMÈTRES','IMPOSTAZIONI'],
 tab_campaign:['CAMPAIGN','戰役模式','战役模式','KAMPAGNE','CAMPAÑA','キャンペーン','캠페인','CAMPAGNE','CAMPAGNA'],
+  tab_cutscenes:['CUTSCENES','過場動畫','过场动画','ZWISCHENSEQUENZEN','CINEMÁTICAS','ムービー','컷신','CINÉMATIQUES','FILMATI'],
 tab_characters:['OPERATORS','角色','角色','OPERATOREN','OPERADORES','オペレーター','오퍼레이터','OPÉRATEURS','OPERATORI'],
 /* v6.48 LAU cast lock: the three named operators on the character
    page (skin ids bone/iron/white in character.js). zh-TW column is
@@ -2176,7 +2189,7 @@ const FRAG_KEYS=['shadow_force','polar_ghosts','cat_heavy_sniper','cat_rifle',
   'att_s_magazine_extended','att_s_magazine_fast',
   'iron_sights','attachments_word','ghost','shadow','bind_grenade',
   'third_person','settings_sub','tab_settings','tab_multiplayer','tab_gunsmith',
-  'tab_campaign','tab_characters','dmg_numbers','vibrate',
+  'tab_campaign','tab_cutscenes','tab_characters','dmg_numbers','vibrate',
   /* v6.48 cast names inside composite strings (aria-labels);
      'choose_operator' (選擇角色, 4 chars) sorts before the
      2-char names, and the exact select_operator entry wins
@@ -5922,7 +5935,17 @@ ss.addEventListener('voiceschanged', preloadVoices);
    WORLD — collision AABBs, height surfaces, nav grid + A*, LOS.
    Iron rule: the visual box IS the collision box. Nav is built
    from the same colliders, so bots can never path through walls.
+   Step / climb contract (actor height ~1.8 m): a top <0.9 m
+   above the feet is stepped onto/over by player and AI alike;
+   0.9-1.8 m is player mantle territory (probeClimb, driven by
+   the same jump input); >1.8 m is never climbable and stays
+   nav-blocked for AI. One set of thresholds lives here so
+   collide(), groundAt(), nav and the player cannot drift apart.
    ============================================================ */
+TW.STEP_MAX=0.9;      // strictly below: walk/step over, no jump needed
+TW.CLIMB_MIN=0.9;     // at/above: jump input becomes a mantle
+TW.CLIMB_MAX=1.8;     // at/below: mantle; above: impossible
+TW.ACTOR_HEIGHT=1.8;  // nominal standing height for climb clearance
 TW.World = class {
   constructor(def){
     this.def=def;
@@ -6061,13 +6084,35 @@ TW.World = class {
       }
     }
   }
-  /* ground height at point given current feet height (multi-level safe) */
-  groundAt(x,z,feetY){
+  /* ground height at point given current feet height (multi-level
+     safe). stepUp is how far above the feet a top may sit and
+     still count as ground: legacy callers keep 0.55, grounded
+     player/AI movement passes STEP_MAX so a <0.9 m ledge is
+     stepped onto. Airborne callers must NOT pass STEP_MAX or a
+     jump beside a 1.3 m wall would snap up onto it mid-rise —
+     that height band belongs to probeClimb's mantle instead.
+     Collider tops count as ground alongside authored surfaces:
+     most crates/barriers never got surface:true, and without
+     their tops a stepped-onto box would read as air and the
+     actor would sink through the visual. Doors and body-only
+     bars are excluded; a top with solid geometry stacked right
+     above it (upper crate, wall on a platform) is not standable
+     at that point. */
+  groundAt(x,z,feetY,stepUp){
+    const step=(stepUp==null?0.55:stepUp);
     /* v6.56: floors below y=0 (ch5 87F/86F) are real ground;
        best must start at -Infinity or a -3.2 floor reads as 0
        and everyone floats a storey up. No-surface fallback
        below still returns 0, so legacy maps are unchanged. */
     let best=-Infinity,found=false;
+    const consider=h=>{
+      /* STEP_MAX is a strict bound: exactly 0.9 m is climb
+         territory, not a step. Smaller stepUp values keep the
+         legacy inclusive tolerance. */
+      const ok=step>=TW.STEP_MAX?h<feetY+TW.STEP_MAX-1e-4
+        :h<=feetY+step;
+      if(ok&&(!found||h>best)){best=h;found=true;}
+    };
     for(const s of this.surfaces){
       if(s.navOnly||s.h<-100)continue; /* v6.65 nav layer/parked */
       if(x<s.x0||x>s.x1||z<s.z0||z>s.z1)continue;
@@ -6075,7 +6120,18 @@ TW.World = class {
       if(s.ramp==='x')h=TW.lerp(s.h0,s.h1,(x-s.x0)/(s.x1-s.x0));
       else if(s.ramp==='z')h=TW.lerp(s.h0,s.h1,(z-s.z0)/(s.z1-s.z0));
       else h=s.h;
-      if(h<=feetY+0.55&&(!found||h>best)){best=h;found=true;}
+      consider(h);
+    }
+    for(const c of this.colliders){
+      if(c.disabled||c.door||c.bodyOnly)continue;
+      if(x<c.x0||x>c.x1||z<c.z0||z>c.z1)continue;
+      if(c.y1-c.y0<0.05)continue;      // trim sliver, not a top
+      /* stepping UP onto this top needs headroom above it;
+         already standing on it (feet at the top) always counts
+         so a stacked neighbour cannot drop the actor through */
+      if(c.y1>feetY+0.05&&c.y1<feetY+TW.STEP_MAX&&
+         this._topBlocked(x,z,c.y1,c))continue;
+      consider(c.y1);
     }
     if(found)return best;
     // above all surfaces (falling onto a platform from beside it): land on highest below feet
@@ -6086,7 +6142,155 @@ TW.World = class {
       let h=s.ramp?TW.lerp(s.h0,s.h1,s.ramp==='x'?(x-s.x0)/(s.x1-s.x0):(z-s.z0)/(s.z1-s.z0)):s.h;
       if(h<feetY&&h>hi)hi=h;
     }
+    for(const c of this.colliders){
+      if(c.disabled||c.door||c.bodyOnly)continue;
+      if(x<c.x0||x>c.x1||z<c.z0||z>c.z1)continue;
+      if(c.y1<feetY&&c.y1>hi)hi=c.y1;
+    }
     return hi===-Infinity?0:hi;
+  }
+  /* is solid geometry stacked above a candidate standing top at
+     this point (no room for a ~1.8 m actor)? Point test with a
+     small margin: a wall beside the platform edge must not veto
+     the whole top, only the footprint it actually occupies. */
+  _topBlocked(x,z,top,ignore){
+    for(const c of this.colliders){
+      if(c===ignore||c.disabled||c.bodyOnly)continue;
+      if(c.y1<=top+0.08)continue;                 // at/below the top
+      if(c.y0>=top+TW.ACTOR_HEIGHT-0.08)continue; // clear overhead
+      if(x>c.x0-0.05&&x<c.x1+0.05&&z>c.z0-0.05&&z<c.z1+0.05)
+        return true;
+    }
+    return false;
+  }
+  /* circle-vs-colliders occupancy test for climb landings and
+     trajectory samples. Feet at feetY, body height tall; the
+     obstacle being climbed (ignore) never blocks its own top. */
+  circleBlocked(x,z,feetY,r,height,ignore){
+    if(x<this.bounds.x0+r||x>this.bounds.x1-r||
+       z<this.bounds.z0+r||z>this.bounds.z1-r)return true;
+    const headY=feetY+(height||TW.ACTOR_HEIGHT);
+    for(const c of this.colliders){
+      if(c===ignore||c.disabled)continue;
+      if(c.y1<=feetY+0.08)continue;      // floor / step at the feet
+      if(c.y0>=headY-0.08)continue;      // overhead clearance
+      const cx=TW.clamp(x,c.x0,c.x1),cz=TW.clamp(z,c.z0,c.z1);
+      const dx=x-cx,dz=z-cz;
+      if(dx*dx+dz*dz<r*r)return true;
+    }
+    return false;
+  }
+  /* Mantle probe shared by the jump input: nearest obstacle
+     0.9-1.8 m above the feet in direction (dirX,dirZ), with a
+     checked landing. Thin obstacles (depth <=~1.1 m) vault to
+     the far side when that side is clear; deep ones climb onto
+     the top. Returns null when nothing climbable is in reach —
+     including a >1.8 m wall, which also occludes anything
+     climbable behind it. Landing/trajectory clearance is
+     verified here so the player animation never has to guess. */
+  probeClimb(pos,dirX,dirZ,feetY,r,height){
+    const dl=Math.hypot(dirX,dirZ);
+    if(dl<1e-4)return null;
+    const dx=dirX/dl,dz=dirZ/dl;
+    const bodyH=height||TW.ACTOR_HEIGHT;
+    /* 2D ray vs AABB slab entry; returns {t0,t1,axis} or null */
+    const rayBox=c=>{
+      let t0=-Infinity,t1=Infinity,axis=-1;
+      if(Math.abs(dx)<1e-9){if(pos.x<c.x0||pos.x>c.x1)return null;}
+      else{
+        let ta=(c.x0-pos.x)/dx,tb=(c.x1-pos.x)/dx;
+        if(ta>tb){const tt=ta;ta=tb;tb=tt;}
+        if(ta>t0){t0=ta;axis=0;}
+        if(tb<t1)t1=tb;
+      }
+      if(Math.abs(dz)<1e-9){if(pos.z<c.z0||pos.z>c.z1)return null;}
+      else{
+        let ta=(c.z0-pos.z)/dz,tb=(c.z1-pos.z)/dz;
+        if(ta>tb){const tt=ta;ta=tb;tb=tt;}
+        if(ta>t0){t0=ta;axis=1;}
+        if(tb<t1)t1=tb;
+      }
+      if(t1<t0||t1<0)return null;
+      return{t0:t0,t1:t1,axis:axis};
+    };
+    /* nearest thing that blocks the body at climb height: a
+       taller wall in front must veto a climbable box behind it */
+    let blockT=Infinity;
+    for(const c of this.colliders){
+      if(c.disabled||c.bodyOnly)continue;
+      if(c.y1<feetY+TW.CLIMB_MIN-1e-4)continue;   // step-over-able
+      if(c.y0>=feetY+bodyH-0.08)continue;          // overhead
+      const hit=rayBox(c);
+      if(hit&&hit.t0>-0.15&&hit.t0<blockT)blockT=hit.t0;
+    }
+    let best=null,bestScore=Infinity;
+    for(const c of this.colliders){
+      if(c.disabled||c.door||c.bodyOnly)continue;
+      const h=c.y1-feetY;
+      if(h<TW.CLIMB_MIN-1e-4||h>TW.CLIMB_MAX+1e-4)continue;
+      if(c.y0>=feetY+bodyH-0.08)continue;          // floating sign
+      const hit=rayBox(c);
+      if(!hit||hit.axis<0)continue;
+      /* face must be in arm's reach: collide() parks the centre
+         ~r from the face, so 1.05 m covers a running approach
+         pressed a stride early without grabbing through rooms */
+      if(hit.t0<-0.12||hit.t0>1.05)continue;
+      if(hit.t0>blockT+0.03)continue;              // occluded
+      /* inward normal of the entry face; a grazing corner hit
+         (direction mostly along the face) is not a mantle */
+      const nx=hit.axis===0?(dx>0?1:-1):0;
+      const nz=hit.axis===1?(dz>0?1:-1):0;
+      const align=dx*nx+dz*nz;
+      if(align<0.45)continue;
+      const depth=nx!==0?c.x1-c.x0:c.z1-c.z0;
+      const spanMin=nx!==0?c.z0:c.x0,spanMax=nx!==0?c.z1:c.x1;
+      const entryLat=nx!==0?pos.z+dz*hit.t0:pos.x+dx*hit.t0;
+      /* landing centre stays over the obstacle's span (clamped
+         in from the edges when the span allows) so a corner
+         grab does not deposit the actor beside the box */
+      const inset=Math.min(r*0.6,(spanMax-spanMin)/2);
+      const landLat=TW.clamp(entryLat,spanMin+inset,spanMax-inset);
+      const edgeX=nx!==0?(nx>0?c.x0:c.x1):landLat;
+      const edgeZ=nz!==0?(nz>0?c.z0:c.z1):landLat;
+      const topY=c.y1;
+      const mk=(distIn,y,over)=>({
+        x:edgeX+nx*distIn,z:edgeZ+nz*distIn,y:y,over:over});
+      const onTop=mk(r+0.06,topY,false);
+      let landing=null;
+      if(depth<=1.15){
+        const overPt=mk(depth+r+0.10,topY,true);
+        const gy=this.groundAt(overPt.x,overPt.z,topY,0.55);
+        /* land on the far ground when it is roughly take-off
+           level (a same-level vault over even a 1.8 m wall ends
+           grounded); a cliff beyond the edge finishes at top
+           height past it and falls under gravity from there */
+        overPt.y=(gy>=feetY-0.25)?gy:topY;
+        overPt.fallAfter=gy<feetY-0.25;
+        if(gy<=topY+0.55&&
+           !this.circleBlocked(overPt.x,overPt.z,overPt.y,r,bodyH,c))
+          landing=overPt;
+      }
+      if(!landing&&
+         !this.circleBlocked(onTop.x,onTop.z,topY,r,bodyH,c))
+        landing=onTop;
+      if(!landing)continue;
+      /* trajectory samples: approach at feet height, edge at top
+         height, then the landing — side walls / stacked geometry
+         that would clip the body veto the whole mantle */
+      const approachX=edgeX-nx*(r*0.82),approachZ=edgeZ-nz*(r*0.82);
+      if(this.circleBlocked(approachX,approachZ,feetY,r,bodyH,c))
+        continue;
+      if(this.circleBlocked(edgeX+nx*0.20,edgeZ+nz*0.20,topY,r,bodyH,c))
+        continue;
+      const score=hit.t0+(1-align)*0.35;
+      if(score<bestScore){
+        bestScore=score;
+        best={x:landing.x,z:landing.z,y:landing.y,over:!!landing.over,
+          fallAfter:!!landing.fallAfter,topY:topY,height:h,depth:depth,
+          dirX:nx,dirZ:nz,edgeX:edgeX,edgeZ:edgeZ,dist:hit.t0,col:c};
+      }
+    }
+    return best;
   }
   /* lowest walkable height (for nav: AI stays on ground layer) */
   navHeightAt(x,z){
@@ -6114,13 +6318,21 @@ TW.World = class {
     }
     return best;
   }
-  /* circle vs AABB push-out. pos={x,z}, feetY, height. Returns corrected pos. */
-  collide(pos,r,feetY,height){
+  /* circle vs AABB push-out. pos={x,z}, feetY, height. Returns
+     corrected pos. stepH is the step-over allowance: grounded
+     movement passes STEP_MAX (a <0.9 m top is stepped onto via
+     groundAt, so it must not push the body out first), airborne
+     movement passes a small value so a jump cannot drift into
+     a 0.9-1.8 m wall and snap onto it — that band is mantle
+     only. Legacy callers keep the old 0.45 m allowance. */
+  collide(pos,r,feetY,height,stepH){
     const headY=feetY+height;
+    const stepTop=feetY+((stepH==null)?0.45
+      :Math.min(stepH,TW.STEP_MAX-1e-4));
     for(let iter=0;iter<2;iter++){
       for(const c of this.colliders){
         if(c.disabled)continue;
-        if(c.y1<=feetY+0.45)continue;      // step-over-able
+        if(c.y1<=stepTop)continue;         // step-over-able
         if(c.y0>=headY-0.08)continue;       // overhead (bridge deck etc.)
         const cx=TW.clamp(pos.x,c.x0,c.x1),cz=TW.clamp(pos.z,c.z0,c.z1);
         let dx=pos.x-cx,dz=pos.z-cz;const d2=dx*dx+dz*dz;
@@ -6212,7 +6424,9 @@ TW.World = class {
   /* ---------- navigation grid (1 m cells) from colliders ----------
      v6.33 layered nav: each cell keeps up to 3 walkable height
      layers (ground + upper floors). Node = cell*4+layer. A* moves
-     between neighbouring cells whose layer heights differ <=0.55,
+     between neighbouring cells whose layer heights differ <0.9 m
+     (the shared step allowance, so AI routes up low platforms
+     and bridge ramps instead of treating them as walls),
      so stairs connect floors and a 2-storey building is fully
      AI-reachable. Single-storey maps behave exactly as before. */
   buildNav(){
@@ -6252,7 +6466,7 @@ TW.World = class {
         let blocked=0;
         for(const c of this.colliders){
           if(c.door||c.disabled)continue;
-          if(c.y1<=gh+0.45)continue;
+          if(c.y1<gh+TW.STEP_MAX-1e-4)continue; // step-over-able top
           if(c.y0>=gh+1.7)continue;
           const ex=c.bodyOnly?0.12:0.38;
           if(x>c.x0-ex&&x<c.x1+ex&&z>c.z0-ex&&z<c.z1+ex){blocked=1;break;}
@@ -6274,7 +6488,7 @@ TW.World = class {
           let wall=false;
           for(let lj=0;lj<NL;lj++){
             if(n.lh[ni*NL+lj]<=-900)continue;
-            if(Math.abs(n.lh[ni*NL+lj]-n.lh[ci*NL+li])<=0.55&&n.lb[ni*NL+lj]){wall=true;break;}
+            if(Math.abs(n.lh[ni*NL+lj]-n.lh[ci*NL+li])<TW.STEP_MAX&&n.lb[ni*NL+lj]){wall=true;break;}
           }
           if(wall){
             this.coverPoints.push({x:b.x0+(gx+0.5)*cell,z:b.z0+(gz+0.5)*cell,
@@ -6602,7 +6816,7 @@ TW.World = class {
         for(let lj=0;lj<NL;lj++){
           const ni=nci*NL+lj;
           if(n.lh[ni]<=-900||n.lb[ni]||closed[ni]===iter)continue;
-          if(Math.abs(n.lh[ni]-ch)>0.55)continue;
+          if(Math.abs(n.lh[ni]-ch)>=TW.STEP_MAX)continue; // step, not climb
           if(dx&&dz){ /* no corner cutting at this height band */
             let cut=false;
             for(let k2=0;k2<2&&!cut;k2++){
@@ -6610,7 +6824,7 @@ TW.World = class {
               let anyFree=false;
               for(let lk=0;lk<NL;lk++){
                 const ki=cc*NL+lk;
-                if(n.lh[ki]>-900&&!n.lb[ki]&&Math.abs(n.lh[ki]-ch)<=0.55){anyFree=true;break;}
+                if(n.lh[ki]>-900&&!n.lb[ki]&&Math.abs(n.lh[ki]-ch)<TW.STEP_MAX){anyFree=true;break;}
               }
               if(!anyFree)cut=true;
             }
@@ -6651,7 +6865,7 @@ TW.World = class {
       const gh=(y!=null)?y:this.navHeightAt(x,z);
       for(const c of this.colliders){
         if(c.door||c.disabled)continue;
-        if(c.y1<=gh+0.45||c.y0>=gh+1.7)continue;
+        if(c.y1<gh+TW.STEP_MAX-1e-4||c.y0>=gh+1.7)continue;
         if(x>c.x0-0.34&&x<c.x1+0.34&&z>c.z0-0.34&&z<c.z1+0.34)return false;
       }
     }
@@ -6945,11 +7159,21 @@ TW.GUNS={
        dmg:58,headMult:2.3,rpm:260,mag:20,reserve:140,reloadTime:2.30,reloadTactical:2.30,reloadEmpty:2.95,
        spreadHip:0.032,spreadAds:0.0018,recoil:0.0060,range:130,auto:false,moveMult:0.96,adsTime:0.30,zoom:1.9,kick:1.9,
        yawBias:-0.20,yawKick:0.026,backKick:0.088,settleK:205,settleC:11.8},
+  /* v6.72 RPF-7 rocket launcher: single-shot recoilless tube.
+     fireBullet (game2) intercepts def.rocket and spawns a real
+     projectile: 42 m/s, slight drop, direct hit + 5.4m splash.
+     mag 1 / reserve 6 keeps it a deliberate anti-cluster pick,
+     not a primary. Bots never draw it (not in any pool). */
+  launcher:{id:'launcher',name:'RPF-7 破城火箭筒',cls:'launcher',attach:{holo:0,peq:0,scope:1},
+       dmg:150,headMult:1.0,rpm:17,mag:1,reserve:6,reloadTime:3.60,reloadTactical:3.60,reloadEmpty:3.90,
+       rocket:true,projectileSpeed:42,splashRadius:5.4,splashDmg:135,
+       spreadHip:0.014,spreadAds:0.0025,recoil:0.0040,range:220,auto:false,moveMult:0.88,adsTime:0.38,zoom:1.35,kick:2.6,
+       yawBias:0.10,yawKick:0.020,backKick:0.075,settleK:170,settleC:11},
 };
 /* canonical switch order (Digit1..9 / touch cycle / gunsmith) */
 TW.GUN_ORDER=['ar','smg','dmr','pistol','ak','p90','mp7','p340','barrett',
   'kestrel','ridge','sentinel','hornet','bear','needle','twin','timber',
-  'breacher','buzz','cutter','disc','heritage','arctic','chassis','longbow'];
+  'breacher','buzz','cutter','disc','heritage','arctic','chassis','longbow','launcher'];
 /* bot gun pool by role (weights) — same guns/rules as the player,
    pistols/bolt snipers stay rare so 6v6 pacing is unchanged */
 TW.BOT_GUN_POOL={
@@ -6974,6 +7198,7 @@ TW.GUN_CATEGORIES=[
   {cls:'marksman',label:'射手步槍',sub:'MARKSMAN RIFLES'},
   {cls:'sniper',  label:'狙擊槍',  sub:'SNIPER RIFLES'},
   {cls:'pistol',  label:'手槍',    sub:'PISTOLS'},
+  {cls:'launcher',label:'火箭筒',  sub:'LAUNCHERS'},
 ];
 /* v6.37 dropped-gun rules (game2.js owns the world objects):
    same CLASS (cls above) as the held gun = walk-over reserve ammo,
@@ -7110,6 +7335,12 @@ TW.GUN_LAYOUT={
   arctic:{muzzle:0.84,gripZ:-0.10,magZ:0.06,foreZ:0.47,railY:0.072,opticZ:-0.01,peq:[0.052,0.008,0.46],ironY:0.108,boreY:0.02,boltTravel:0.12,guard:{gx:0.029,gy:0.0,gr:0.036}},
   chassis:{muzzle:0.86,gripZ:-0.10,magZ:0.06,foreZ:0.49,railY:0.074,opticZ:-0.01,peq:[0.052,0.008,0.48],ironY:0.11,boreY:0.02,boltTravel:0.11,guard:{gx:0.028,gy:0.0,gr:0.035}},
   longbow:{muzzle:0.70,gripZ:-0.095,magZ:0.055,foreZ:0.42,railY:0.070,opticZ:-0.01,peq:[0.052,0.01,0.40],ironY:0.106,boreY:0.02,boltTravel:0.07,guard:{gx:0.031,gy:0.006,gr:0.033}},
+  /* launcher: magZ = warhead group seat (reload/inspect ride it),
+     foreZ = front grip, guard = tube cross-section for the
+     support hand, vm pulled back so the warhead stays in frame */
+  launcher:{muzzle:0.55,gripZ:-0.06,magZ:0.30,foreZ:0.24,railY:0.088,opticZ:-0.02,
+       peq:[0.058,0.01,0.16],ironY:0.128,boreY:0.02,boltTravel:0.03,
+       vm:{x:0.23,y:-0.22,z:-0.54,adsZ:-0.42},guard:{gx:0.037,gy:0.02,gr:0.040}},
 };
 /* ============================================================
    v6.41 attachment system (LAU gunsmith expansion): seven
@@ -7162,6 +7393,14 @@ TW.attachFit=function(gunId){
     full.barrel=['short','standard','long'];
   }else if(id==='bear'||id==='needle'||id==='hornet'){
     full.optic=['iron','reddot','holo','scope2'];
+  }else if(cls==='launcher'){
+    /* tube gun: ladder/optical sight only, no suppressor on a
+       recoilless mouth, no extended mag for a single rocket;
+       stock/barrel/muzzle/magazine map to venturi shield /
+       tube length / mouth ring / rocket band (buildGunMesh) */
+    full.optic=['iron','reddot','holo','scope2'];
+    full.muzzle=['none','brake','flash'];
+    full.magazine=['standard','fast'];
   }
   return full;
 };
@@ -7172,7 +7411,7 @@ TW.ATTACH_BASE_MUZZLE={ar:'flash',smg:'none',dmr:'brake',pistol:'none',
   kestrel:'flash',ridge:'flash',sentinel:'flash',hornet:'flash',bear:'none',
   needle:'flash',twin:'none',timber:'none',breacher:'brake',buzz:'flash',
   cutter:'flash',disc:'flash',heritage:'none',arctic:'brake',chassis:'brake',
-  longbow:'brake'};
+  longbow:'brake',launcher:'none'};
 /* sensible per-gun defaults, mirroring the pre-v6.41 loadouts
    (ar holo+peq, snipers scoped+peq, pistol bare iron). MPF7
    defaults to the vertical grip its base model used to carry;
@@ -7192,6 +7431,7 @@ TW.defaultAttach=function(gunId){
   else if(id==='bear'||id==='disc'||id==='buzz'){base.optic='iron';}
   else if(TW.GUNS[id].cls==='lmg'){base.underbarrel='none';}
   else if(id==='pistol'){base.optic='iron';}
+  else if(id==='launcher'){base.optic='scope2';base.underbarrel='vertical';}
   return TW.normalizeAttach(id,base);
 };
 /* normalize any input into the full schema + legacy booleans.
@@ -7218,6 +7458,7 @@ TW.normalizeAttach=function(gunId,raw){
   else if(id==='bear'||id==='disc'||id==='buzz'){def.optic='iron';}
   else if(TW.GUNS[id].cls==='lmg'){def.underbarrel='none';}
   else if(id==='pistol'){def.optic='iron';}
+  else if(id==='launcher'){def.optic='scope2';def.underbarrel='vertical';}
   const out=Object.assign({},def);
   const r=(raw&&typeof raw==='object')?raw:{};
   const hasNew=TW.ATTACH_CATS.some(c=>typeof r[c.id]==='string');
@@ -7309,7 +7550,7 @@ const _ATTACH_STATS={
 const _ATTACH_MAG_ADD={ar:10,smg:10,dmr:2,pistol:6,ak:10,p90:15,mp7:10,
   p340:6,barrett:2,kestrel:10,ridge:10,sentinel:10,hornet:15,bear:15,
   needle:10,twin:4,timber:2,breacher:4,buzz:50,cutter:50,disc:16,
-  heritage:2,arctic:2,chassis:5,longbow:10};
+  heritage:2,arctic:2,chassis:5,longbow:10,launcher:0};
 TW.attachStats=function(gunId,attach){
   const id=TW.GUNS[gunId]?gunId:'ar';
   const a=TW.normalizeAttach(id,attach);
@@ -7392,6 +7633,11 @@ TW.RELOAD_PLANS={
   arctic:{tactical:[['magOut',0.80],['magIn',0.85],['magSlap',0.34],['return',0.71]],empty:[['boltOpen',0.58],['magOut',0.82],['magIn',0.88],['magSlap',0.34],['boltClose',0.60],['return',0.33]]},
   chassis:{tactical:[['magOut',0.78],['magIn',0.82],['magSlap',0.34],['return',0.61]],empty:[['boltOpen',0.55],['magOut',0.80],['magIn',0.84],['magSlap',0.32],['boltClose',0.56],['return',0.28]]},
   longbow:{tactical:[['magOut',0.78],['magIn',0.82],['magSlap',0.34],['return',0.36]],empty:[['magOut',0.78],['magIn',0.82],['magSlap',0.34],['boltRelease',0.50],['return',0.51]]},
+  /* launcher: pull the rocket clear of the mouth, seat a fresh
+     one, push-lock, cock the hammer (boltRelease = charge
+     stage), hand back to the front grip */
+  launcher:{tactical:[['magOut',0.95],['magIn',1.15],['magSlap',0.45],['boltRelease',0.55],['return',0.50]],
+       empty:   [['magOut',0.80],['magIn',1.25],['magSlap',0.45],['boltRelease',0.60],['return',0.80]]},
 };
 TW.RELOAD_STAGE_LABEL={hkLock:'拉起拉機柄鎖定',magOut:'拔出彈匣',magIn:'插入新彈匣',
   magSlap:'拍實彈匣',boltRelease:'拍槍機釋放鈕',hkSlap:'拍下機柄上膛',
@@ -7436,11 +7682,17 @@ TW.reloadStageLabel=function(gunId,stage){
   if(gunId==='disc'&&stage==='magIn')return '扣上圓盤彈匣';
   if(gunId==='bear'&&stage==='magOut')return '卸下彈鼓';
   if(gunId==='bear'&&stage==='magIn')return '扣上彈鼓';
+  if(gunId==='launcher'&&stage==='magOut')return '抽出火箭彈';
+  if(gunId==='launcher'&&stage==='magIn')return '裝入新火箭彈';
+  if(gunId==='launcher'&&stage==='magSlap')return '推實鎖定火箭彈';
+  if(gunId==='launcher'&&stage==='boltRelease')return '扳起擊錘';
+  if(gunId==='launcher'&&stage==='return')return '回握前握把';
   return TW.RELOAD_STAGE_LABEL[stage]||stage;
 };
 TW.reloadPlan=function(gunId,empty,mode){
   const p=TW.RELOAD_PLANS[gunId]||TW.RELOAD_PLANS.ar;
   mode=TW.RELOAD_MODES.includes(mode)?mode:'normal';
+  if(gunId==='launcher')mode='normal'; /* rockets: no dual-hold / throw */
   let stages=(empty?p.empty:p.tactical).map(s=>({name:s[0],dur:s[1],
     label:TW.reloadStageLabel(gunId,s[0]),mode:mode}));
   if(mode==='fast'){
@@ -7626,6 +7878,21 @@ TW.INSPECT_PLANS={
     lift:[[0,0],[.9,0],[1.15,1],[3.6,1],[3.8,0],[4.3,0]],
     marks:[[.65,.7,'inspectRoll'],[1.4,.85,'inspectBoltOpen'],[3.5,1.05,'inspectMagIn'],[3.8,1.1,'inspectBoltClose']]},
 };
+TW.INSPECT_PLANS.launcher={dur:4.4,flow:'沉重外翻看管身刻字→左手托火箭彈抽出檢查引信→推回鎖定→扳起擊錘→頂肩',
+    px:[[0,.23],[.6,.07],[3.6,.07],[4.4,.23]],
+    py:[[0,-.22],[.6,-.14],[4.4,-.22]],pz:[[0,-.54],[.6,-.48],[4.4,-.54]],
+    rx:[[0,0],[.7,.08],[2.6,.14],[3.6,.04],[4.4,0]],
+    ry:[[0,0],[.7,-.52],[2.6,-.44],[3.6,-.18],[4.4,0]],
+    rz:[[0,0],[.7,-.66],[2.6,-.56],[3.6,-.24],[4.4,0]],
+    hand:{x:[[0,0],[.55,.11],[.9,.03],[2.2,.04],[2.6,.02],[3.0,.10],[3.35,.04],[3.7,.04],[4.0,.10],[4.4,0]],
+          y:[[0,0],[.55,-.02],[.9,-.16],[1.4,-.30],[2.2,-.28],[2.6,-.14],[3.0,-.02],[3.35,.08],[3.7,.08],[4.0,-.02],[4.4,0]],
+          z:[[0,0],[.55,-.04],[.9,.02],[2.6,.02],[3.0,-.10],[3.35,-.20],[3.7,-.20],[4.0,-.06],[4.4,0]],
+          rx:[[0,0],[.9,.35],[2.6,.3],[3.35,.2],[4.4,0]],
+          rz:[[0,0],[.9,-.25],[2.6,-.2],[3.35,-.4],[4.4,0]]},
+    magY:[[0,0],[.9,0],[1.4,-.15],[2.2,-.15],[2.6,0],[4.4,0]],
+    magRx:[[0,0],[1.4,-.14],[2.2,-.14],[2.6,0],[4.4,0]],
+    bolt:[[0,0],[3.35,0],[3.6,.8],[3.8,.8],[3.95,0],[4.4,0]],
+    marks:[[.65,.7,'inspectRoll'],[1.4,.8,'inspectMagOut'],[2.6,1.0,'inspectMagIn'],[3.95,.9,'inspectChamber']]};
 /* v6.67 inspect staging for the sixteen: each keeps its own flow
    text and a reshaped pose track (roll direction, mag travel,
    bolt work) derived from its mechanism family. */
@@ -7982,6 +8249,7 @@ function gunTextures(){
   const markingArctic=mkMarking('markingArctic','ARC-3','CAL .338  ·  SN TW-241314');
   const markingChassis=mkMarking('markingChassis','CHS-1','CAL .308  ·  SN TW-241315');
   const markingLongbow=mkMarking('markingLongbow','LBN-4','CAL 7.62  ·  SN TW-241316');
+  const markingLauncher=mkMarking('markingLauncher','RPF-7','CAL 85MM  ·  SN TW-241401');
   const marking=markingAr;
   const peqLabel=gunTex('peqlabel',128,96,(x,w,h)=>{
     x.fillStyle='#c9a83c';x.fillRect(0,0,w,h);
@@ -8015,7 +8283,7 @@ function gunTextures(){
          markingBreacher:markingBreacher,markingBuzz:markingBuzz,
          markingCutter:markingCutter,markingDisc:markingDisc,
          markingHeritage:markingHeritage,markingArctic:markingArctic,
-         markingChassis:markingChassis,markingLongbow:markingLongbow,
+         markingChassis:markingChassis,markingLongbow:markingLongbow,markingLauncher:markingLauncher,
          peqLabel:peqLabel,turret:turret,kill:kill};
 }
 let _gunMats=null;
@@ -8069,7 +8337,7 @@ function gunMaterials(){
       breacher:mkMark(T.markingBreacher),buzz:mkMark(T.markingBuzz),
       cutter:mkMark(T.markingCutter),disc:mkMark(T.markingDisc),
       heritage:mkMark(T.markingHeritage),arctic:mkMark(T.markingArctic),
-      chassis:mkMark(T.markingChassis),longbow:mkMark(T.markingLongbow)},
+      chassis:mkMark(T.markingChassis),longbow:mkMark(T.markingLongbow),launcher:mkMark(T.markingLauncher)},
     peqLabel:T.peqLabel?new THREE.MeshBasicMaterial({map:T.peqLabel}):null,
     turret: std({color:0x222426,map:T.turret,bumpMap:T.turret,bumpScale:0.004,roughness:0.45,metalness:0.86}),
     /* v6.26 B-group (GF9/KAF/PF9) dedicated materials */
@@ -9008,6 +9276,71 @@ TW.NEW_GUN_BUILDERS=(function(){
     c.stockLever(-0.35);c.buttRibs(-0.432,-0.028,0.13,0.048);
     c.gripPanels(C.gripZ,0.30,0.12);c.qd(0.028,-0.04,0.42);
     c.ticks(-0.023,C.railY+0.006,-0.14,16,0.032);x.markings(0.026,0.0,-0.06,0.14);};
+  /* RPF-7 launcher: recoilless tube, wood heat shield, flared
+     venturi, ladder sight, warhead+motor+fins ride magGroup so
+     reload/inspect/fired-empty all move the one rocket. Own
+     builder, no shared rifle receiver/mag geometry. */
+  B.launcher=function(x){const c=common(x),{g,A,M,M2,poly,poly2,dark,C}=x;
+    x.g.userData.actionKind='charge';
+    const by=x.boreY; /* tube centre height */
+    /* main tube in three stepped sections + reinforcing bands */
+    x.gcyl(g,0.036,0.038,0.34,A.oliveDark,0,by,-0.21,Math.PI/2,0,0,24);
+    x.gcyl(g,0.034,0.036,0.36,A.olive,0,by,0.13,Math.PI/2,0,0,24);
+    x.gcyl(g,0.035,0.034,0.22,A.oliveDark,0,by,0.42,Math.PI/2,0,0,24);
+    for(const zz of[-0.36,-0.05,0.30])x.gtor(g,0.037,0.004,M2,0,by,zz);
+    /* wood heat shield sleeve + steel retaining rings + screws */
+    x.gcyl(g,0.041,0.041,0.34,A.woodDark,0,by,0.03,Math.PI/2,0,0,24);
+    for(let i=0;i<6;i++)x.gtor(g,0.0415,0.0028,M2,0,by,-0.12+i*0.06);
+    for(const sx of[-1,1])for(const zz of[-0.10,0.03,0.16])
+      x.gcyl(g,0.0048,0.0048,0.006,A.steel,sx*0.041,by,zz,0,0,Math.PI/2,10);
+    /* flared venturi (stock zone) + rim + dark throat + ribs */
+    x.gcyl(g,0.037,0.060,0.17,A.oliveDark,0,by,-0.455,Math.PI/2,0,0,24);
+    x.gtor(g,0.060,0.006,M2,0,by,-0.538);
+    x.gcyl(g,0.052,0.052,0.012,dark,0,by,-0.530,Math.PI/2,0,0,24);
+    for(let i=0;i<8;i++){const a=i/8*6.283;
+      x.gbox(g,0.006,0.006,0.13,M2,Math.cos(a)*0.050,by+Math.sin(a)*0.050,-0.46,0,0,a);}
+    /* mouth ring (muzzle zone) + dark bore the motor passes */
+    x.gtor(g,0.036,0.005,M2,0,by,0.528);
+    x.gcyl(g,0.031,0.031,0.010,dark,0,by,0.522,Math.PI/2,0,0,24);
+    /* trigger housing, grip, guard, hammer + safety (boltGroup
+       carries the cocking hammer inspect/reload work) */
+    x.gbox(g,0.042,0.055,0.20,M,0,by-0.052,-0.05);
+    x.gbox(g,0.046,0.018,0.22,M2,0,by-0.028,-0.05);
+    c.grip(C.gripZ,0.30,0.12);x.triggerGroup(C.gripZ,0.02,-0.088);
+    x.gbox(x.boltGroup,0.016,0.045,0.028,M2,0,by+0.045,-0.16,-0.35,0,0);
+    x.gbox(x.boltGroup,0.026,0.014,0.040,poly2,0,by+0.068,-0.175,-0.35,0,0);
+    for(let i=0;i<3;i++)x.gbox(x.boltGroup,0.028,0.004,0.006,dark,0,by+0.072,-0.188+i*0.012,-0.35,0,0);
+    c.selector(-0.024,by-0.045,-0.13,-0.5);c.selTicks(-0.026,by-0.045,-0.13);
+    c.pin(-0.023,by-0.055,0.02);c.pin(0.023,by-0.055,-0.12);
+    /* top rail + ladder rear sight + front post (ironY seat) */
+    x.rail(-0.18,0.16,C.railY,0.038);
+    x.gbox(g,0.030,0.055,0.014,M,0,C.railY+0.028,-0.15,-0.18,0,0);
+    for(let i=0;i<4;i++)x.gbox(g,0.034,0.004,0.006,A.white,0,C.railY+0.012+i*0.013,-0.158+i*0.002,-0.18,0,0);
+    x.gbox(g,0.008,0.045,0.010,M,0,C.railY+0.020,0.40);
+    x.gcyl(g,0.0022,0.0022,0.030,A.steel,0,C.railY+0.045,0.40,0,0,0,6);
+    for(const sx of[-1,1])x.gbox(g,0.006,0.036,0.010,M,sx*0.016,C.railY+0.016,0.40);
+    /* side optical bracket + sling mounts + markings on shield */
+    x.gbox(g,0.014,0.040,0.11,M2,-0.045,by+0.010,-0.02);
+    c.sling(by-0.055,0.34);c.sling(by-0.055,-0.28);
+    x.markings(0.042,by,0.03,0.17);
+    c.screws(0.037,[[by+0.020,-0.30],[by-0.020,-0.30],[by+0.018,0.36]]);
+    c.rivets(0.037,[[by+0.024,-0.16],[by-0.024,-0.16],[by+0.024,0.24]]);
+    /* ===== the rocket (magGroup): motor inside the tube,
+       warhead proud of the mouth, fins at the motor tail ===== */
+    const mg=new THREE.Group();mg.position.set(0,by,C.magZ);g.add(mg);
+    x.gcyl(mg,0.021,0.023,0.36,A.oliveDark,0,0,0.0,Math.PI/2,0,0,20);      // motor tube
+    x.gtor(mg,0.023,0.003,M2,0,0,-0.14);x.gtor(mg,0.023,0.003,M2,0,0,0.12);
+    for(let i=0;i<6;i++){const a=i/6*6.283+0.26;
+      x.gbox(mg,0.048,0.003,0.10,A.oliveDark,Math.cos(a)*0.032,Math.sin(a)*0.032,-0.12,0,0,a);}
+    x.gcyl(mg,0.042,0.024,0.10,A.olive,0,0,0.22,Math.PI/2,0,0,24);         // warhead shoulder
+    x.gcyl(mg,0.042,0.042,0.13,A.olive,0,0,0.335,Math.PI/2,0,0,24);       // warhead body
+    x.gtor(mg,0.043,0.0035,M2,0,0,0.285);
+    x.gbox(mg,0.086,0.016,0.030,A.c626Red,0,0,0.36);                      // warning band
+    x.gcyl(mg,0.007,0.042,0.15,A.oliveDark,0,0,0.475,Math.PI/2,0,0,24);   // nose cone
+    x.gcyl(mg,0.004,0.004,0.055,A.steel,0,0,0.575,Math.PI/2,0,0,10);      // fuze spike
+    x.gsph(mg,0.007,A.brass,0,0,0.605,1,1,1.3);                           // fuze tip
+    mg.userData.baseY=mg.position.y;mg.userData.baseZ=mg.position.z;
+    x.setMag(mg);};
   return B;
 })();
 
@@ -10619,6 +10952,10 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
     arctic:{stockCut:-0.19,stockRear:-0.44,stockY:-0.02,stockH:0.13,stockW:0.052,barrelCut:0.52,muzzleCut:0.78,shortEnd:0.68,longEnd:0.88,heavyEnd:0.81,barrelR:0.0135,foreMountZ:0.42,foreBottom:-0.04},
     chassis:{stockCut:-0.19,stockRear:-0.45,stockY:-0.02,stockH:0.135,stockW:0.05,barrelCut:0.52,muzzleCut:0.80,shortEnd:0.70,longEnd:0.90,heavyEnd:0.83,barrelR:0.0125,foreMountZ:0.44,foreBottom:-0.035},
     longbow:{stockCut:-0.18,stockRear:-0.42,stockY:-0.02,stockH:0.13,stockW:0.05,barrelCut:0.44,muzzleCut:0.64,shortEnd:0.56,longEnd:0.73,heavyEnd:0.67,barrelR:0.0115,foreMountZ:0.38,foreBottom:-0.034},
+    /* launcher zones: stock = venturi behind -0.34, barrel =
+       front tube past 0.34, muzzle = mouth ring past 0.50;
+       warhead rides magGroup (never extracted) */
+    launcher:{stockCut:-0.34,stockRear:-0.54,stockY:0.02,stockH:0.12,stockW:0.07,barrelCut:0.34,muzzleCut:0.50,shortEnd:0.46,longEnd:0.62,heavyEnd:0.56,barrelR:0.034,foreMountZ:0.24,foreBottom:-0.022},
   }[kind];
   const attachParts={optic:null,laser:null,underbarrel:null,stock:null,
     barrel:null,muzzle:null,magazine:null};
@@ -10685,6 +11022,25 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
         for(const pz of[-0.13,-0.24])
           gcyl(gr,0.006,0.006,0.018,M2,0,0.046,pz,0,0,0,10);
       }                                        // none = pad removed
+    }else if(kind==='launcher'&&attach.stock!=='standard'){
+      /* stock options = venturi shield: light slim flare, heavy
+         blast disc, none straight-cut tube with rolled rim */
+      if(attach.stock==='light'){
+        gcyl(gr,0.037,0.050,0.14,A.oliveDark,0,boreY,-0.44,Math.PI/2,0,0,24);
+        gtor(gr,0.050,0.005,M2,0,boreY,-0.508);
+        gcyl(gr,0.043,0.043,0.010,dark,0,boreY,-0.502,Math.PI/2,0,0,24);
+      }else if(attach.stock==='heavy'){
+        gcyl(gr,0.037,0.062,0.17,A.oliveDark,0,boreY,-0.455,Math.PI/2,0,0,24);
+        gcyl(gr,0.078,0.078,0.014,M2,0,boreY,-0.50,Math.PI/2,0,0,28);
+        gtor(gr,0.078,0.005,M,0,boreY,-0.508);
+        gcyl(gr,0.054,0.054,0.012,dark,0,boreY,-0.536,Math.PI/2,0,0,24);
+        for(let i=0;i<6;i++){const a=i/6*6.283;
+          gcyl(gr,0.005,0.005,0.018,A.steel,Math.cos(a)*0.068,boreY+Math.sin(a)*0.068,-0.50,Math.PI/2,0,0,8);}
+      }else{ /* none */
+        gcyl(gr,0.037,0.037,0.10,A.oliveDark,0,boreY,-0.42,Math.PI/2,0,0,24);
+        gtor(gr,0.037,0.005,M2,0,boreY,-0.468);
+        gcyl(gr,0.031,0.031,0.010,dark,0,boreY,-0.464,Math.PI/2,0,0,24);
+      }
     }else if(attach.stock!=='standard'){
       const cut=GEO.stockCut,y=GEO.stockY,h=GEO.stockH,w=GEO.stockW;
       gbox(gr,w+0.004,h*0.72,0.030,M2,0,y+0.008,cut-0.012);  // adapter, seated
@@ -10735,6 +11091,15 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
           gcyl(gr,0.0092,0.0092,0.010,M2,0,boreY,C.muzzle-0.006,
             Math.PI/2,0,0,14);
       }
+    }else if(kind==='launcher'&&attach.barrel!=='standard'){
+      /* barrel options = launch tube length / wall */
+      const r=attach.barrel==='heavy'?0.040:0.035,z0=0.32;
+      gcyl(gr,r,r+0.002,barrelEndZ-z0,A.oliveDark,0,boreY,(z0+barrelEndZ)/2,Math.PI/2,0,0,24);
+      gtor(gr,r+0.001,0.004,M2,0,boreY,0.34);
+      if(attach.barrel==='heavy')gtor(gr,r+0.001,0.004,M2,0,boreY,(z0+barrelEndZ)/2);
+      gbox(gr,0.008,0.045,0.010,M,0,C.railY+0.020,barrelEndZ-0.12);
+      gcyl(gr,0.0022,0.0022,0.030,A.steel,0,C.railY+0.045,barrelEndZ-0.12,0,0,0,6);
+      for(const sx of[-1,1])gbox(gr,0.006,0.036,0.010,M,sx*0.016,C.railY+0.016,barrelEndZ-0.12);
     }else if(attach.barrel!=='standard'){
       const r=GEO.barrelR*(attach.barrel==='heavy'?1.45:1);
       const bMat=kind==='dmr'?A.sandFde:kind==='smg'?A.park:A.barrel;
@@ -10785,7 +11150,25 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
       ?((kind==='dmr'||kind==='barrett')?0.09:0.07):0.06;
   {
     const gr=seatParts('muzzle',muzzleParts,muzzleKeep);
-    if(!muzzleKeep){
+    if(kind==='launcher'&&!muzzleKeep){
+      /* muzzle options = tube mouth: plain ring / perforated
+         blast ring / flared mouth. Bore stays open for the motor */
+      const z0=barrelEndZ;
+      if(attach.muzzle==='none'){
+        gtor(gr,0.036,0.005,M2,0,boreY,z0+0.004);
+        gcyl(gr,0.031,0.031,0.010,dark,0,boreY,z0,Math.PI/2,0,0,24);
+      }else if(attach.muzzle==='brake'){
+        gcyl(gr,0.043,0.043,0.07,M,0,boreY,z0+0.035,Math.PI/2,0,0,24);
+        for(let i=0;i<8;i++){const a=i/8*6.283;
+          gbox(gr,0.010,0.010,0.034,dark,Math.cos(a)*0.042,boreY+Math.sin(a)*0.042,z0+0.038,0,0,a);}
+        gtor(gr,0.043,0.004,M2,0,boreY,z0+0.070);
+        gcyl(gr,0.033,0.033,0.010,dark,0,boreY,z0+0.066,Math.PI/2,0,0,24);
+      }else{ /* flash = flared mouth */
+        gcyl(gr,0.054,0.036,0.06,A.oliveDark,0,boreY,z0+0.03,Math.PI/2,0,0,24);
+        gtor(gr,0.054,0.005,M2,0,boreY,z0+0.060);
+        gcyl(gr,0.046,0.046,0.010,dark,0,boreY,z0+0.055,Math.PI/2,0,0,24);
+      }
+    }else if(!muzzleKeep){
       const z0=barrelEndZ,r=GEO.barrelR;
       if(attach.muzzle==='none'){
         gcyl(gr,r*1.18,r*1.18,0.009,M2,0,boreY,z0+0.001,Math.PI/2,0,0,16);
@@ -10881,7 +11264,13 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
       bb.min.sub(magGroup.position);bb.max.sub(magGroup.position);
       const bw=bb.max.x-bb.min.x,bd=bb.max.z-bb.min.z;
       const cx=(bb.min.x+bb.max.x)/2,cz=(bb.min.z+bb.max.z)/2;
-      if(kind==='p90'&&attach.magazine==='extended'){
+      if(kind==='launcher'&&attach.magazine==='fast'){
+        /* fast rocket: hi-vis handling band + pull tab on the
+           warhead body (rides magGroup through reload/inspect) */
+        gtor(gr,0.044,0.006,new THREE.MeshStandardMaterial(
+          {color:0xb35a1e,roughness:0.7,metalness:0.05}),0,0,0.335);
+        gbox(gr,0.020,0.030,0.008,A.rubber,0,-0.052,0.335,0.3,0,0);
+      }else if(kind==='p90'&&attach.magazine==='extended'){
         gbox(gr,0.052,0.034,0.075,poly,0,(bb.min.y+bb.max.y)/2,bb.min.z-0.032);
         gbox(gr,0.056,0.040,0.016,poly2,0,(bb.min.y+bb.max.y)/2,bb.min.z-0.072);
         for(let i=0;i<3;i++)
@@ -11129,7 +11518,7 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
      glimpse the case rear + rim through the ejection port, and it
      draws back a few mm with the bolt (extraction). Never a whole
      floating cartridge outside the receiver. */
-  {
+  if(kind!=='launcher'){
     const cr=new THREE.Group();
     const big=(kind==='dmr'||kind==='barrett'||['sniper','marksman','lmg','shotgun'].includes(TW.GUNS[kind].cls));
     const r=big?0.0105:0.0072,len=big?0.072:0.044;
@@ -11150,7 +11539,7 @@ TW.buildGunMesh=function(kind,attach,viewmodel){
      mag has ammo; orange follower plate at the mouth when empty.
      Built after the per-gun mag merge so visibility can toggle;
      reload/inspect clones carry the named nodes with them. */
-  if(magGroup){
+  if(magGroup&&kind!=='launcher'){
     const top=new THREE.Group();top.name='magTop';
     const pistolCls=(kind==='pistol'||kind==='p340');
     const big=(kind==='dmr'||kind==='barrett'||['sniper','marksman','lmg','shotgun'].includes(TW.GUNS[kind].cls));
@@ -11276,6 +11665,34 @@ TW.buildGrenadeMesh=function(){
   /* v6.47 merge static body parts; spoon/pin/ring animate */
   _mergeGunStatic(g,'grenade',[spoon,pin,ring]);
   g.scale.setScalar(1.12);
+  return g;
+};
+
+/* v6.72 in-flight rocket: same warhead/motor/fins as the loaded
+   magGroup rocket, pointing +Z, origin at the motor centre.
+   Pooled by game2; merged static, shared gun materials. */
+TW.buildRocketMesh=function(){
+  const A=gunMaterials(),g=new THREE.Group();
+  gcyl(g,0.021,0.023,0.36,A.oliveDark,0,0,0.0,Math.PI/2,0,0,20);
+  gtor(g,0.023,0.003,A.metal2,0,0,-0.14);gtor(g,0.023,0.003,A.metal2,0,0,0.12);
+  for(let i=0;i<6;i++){const a=i/6*6.283+0.26;
+    gbox(g,0.048,0.003,0.10,A.oliveDark,Math.cos(a)*0.032,Math.sin(a)*0.032,-0.12,0,0,a);}
+  gcyl(g,0.042,0.024,0.10,A.olive,0,0,0.22,Math.PI/2,0,0,24);
+  gcyl(g,0.042,0.042,0.13,A.olive,0,0,0.335,Math.PI/2,0,0,24);
+  gtor(g,0.043,0.0035,A.metal2,0,0,0.285);
+  gbox(g,0.086,0.016,0.030,A.c626Red,0,0,0.36);
+  gcyl(g,0.007,0.042,0.15,A.oliveDark,0,0,0.475,Math.PI/2,0,0,24);
+  gcyl(g,0.004,0.004,0.055,A.steel,0,0,0.575,Math.PI/2,0,0,10);
+  gsph(g,0.007,A.brass,0,0,0.605,1,1,1.3);
+  /* motor flame cone at the tail (additive, flickers via scale
+     in game2 updateRockets through userData.flame) */
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(0.030,0.34,12,1,true),
+    new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:0.75,
+      blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  flame.rotation.x=-Math.PI/2;flame.position.z=-0.34;g.add(flame);
+  g.userData.flame=flame;
+  _mergeGunStatic(g,'rocket',[flame]);
+  g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   return g;
 };
 
@@ -11773,7 +12190,7 @@ TW.FX=class{
     const id=def&&def.id;
     const spec={ar:[0.50,0.11],ak:[0.52,0.115],smg:[0.17,0.06],
       p90:[0.32,0.07],mp7:[0.34,0.07],pistol:[0.26,0.075],
-      p340:[0.28,0.08],dmr:[0.70,0.11],barrett:[0.86,0.13]}[id]||
+      p340:[0.28,0.08],dmr:[0.70,0.11],barrett:[0.86,0.13],launcher:[0.95,0.17]}[id]||
       (big?[0.70,0.11]:[0.42,0.085]);
     this.flashLight.position.copy(pos);
     this.flashLight.intensity=big?4.6:id==='smg'?1.6:3.1;
@@ -11851,6 +12268,20 @@ TW.FX=class{
       this.wRot[j]=Math.random()*6.28;
       this._wispSpawned++;
     }
+  }
+  /* rocket motor trail: grey smoke puffs + orange sparks at the
+     tail, pooled smoke sprites only (no new allocations) */
+  rocketTrail(pos,dir){
+    const sm=this.smokes[this.smokeIdx++%this.smokes.length];
+    sm.s.position.set(pos.x-dir.x*0.35,pos.y-dir.y*0.35,pos.z-dir.z*0.35);
+    const sc=TW.rand(0.28,0.42);sm.s.scale.set(sc,sc*0.85,1);
+    sm.op0=0.34;sm.s.material.opacity=0.30;sm.s.visible=true;
+    sm.s.material.color.setHex(0x9aa0a4);
+    sm.s.material.rotation=Math.random()*6.28;
+    sm.rotVel=TW.rand(-1.2,1.2);sm.growX=1.1;sm.growY=0.9;
+    sm.life=0;sm.max=TW.rand(0.9,1.5);sm.kind=null;sm.buoy=0.25;
+    sm.vx=-dir.x*1.2+TW.rand(-0.3,0.3);sm.vy=0.35;sm.vz=-dir.z*1.2+TW.rand(-0.3,0.3);
+    this.burst(pos,0xffa040,3,1.6,0.28,1.5,0);
   }
   explosion(pos,groundY){
     /* v6.31 (LAU: 巨大視覺扭曲、火光黑霧加大): particle counts and
@@ -13120,19 +13551,27 @@ TW.fpHandMats=function(skinId){
     const sleeve=m.uniform.clone();
     /* v6.61 GRIX: deep-sea rock-grey FP sleeve + matte-black
        glove (spec colours over the shared fibre textures) */
-    sleeve.color=new THREE.Color(SK.id==='grix'?0x39464f:0x6f7477);
+    sleeve.color=new THREE.Color(SK.id==='grix'?0x39464f:0x7d8285); /* v6.72 darker: snow sleeve washed to white slab (IMG_2465/2473) */
     sleeve.bumpScale=0.004;
     const gloveC=m.glove.clone();
-    gloveC.color=m.glove.color.clone()
-      .multiplyScalar(SK.id==='grix'?0.30:0.62);
+    /* v6.72 FP glove must read as a dark tactical glove against
+       the sleeve, never the same beige slab (IMG_2465/66/2473:
+       palm+fingers fused into the forearm colour). Palette hue
+       kept, luminance crushed; pads/knuckle get their own dark
+       clones instead of the shared mid-grey gloveDark. */
+    gloveC.color=m.glove.color.clone().multiplyScalar(0.16);
     gloveC.bumpScale=0.012;
+    const gloveDarkC=m.gloveDark.clone();
+    gloveDarkC.color=new THREE.Color(0x2e3236);
+    const knuckleC=m.hardShell.clone();
+    knuckleC.color=knuckleC.color.clone().multiplyScalar(0.45);
     const skinC=m.skin.clone();
     skinC.color=m.skin.color.clone().multiplyScalar(0.88);
     out={skinId:SK.id,sleeves:G.sleeves||'full',bare:false,
       sleeve:bareArm?skinC:sleeve,
       fore:(bareArm||rolled)?skinC:sleeve,
-      cuff:m.gloveDark,glove:gloveC,gloveDark:m.gloveDark,
-      palmPad:m.gloveDark,knuckle:m.hardShell};
+      cuff:gloveDarkC,glove:gloveC,gloveDark:gloveDarkC,
+      palmPad:gloveDarkC,knuckle:knuckleC};
   }
   _fpMatCache[SK.id]=out;return out;
 };
@@ -13224,40 +13663,48 @@ function buildHandVariant(hand,side,mat,matDark,matSeam,variant,bare){
   /* glove gauntlet: sealed tube rising up the forearm over the sleeve
      cuff, so wrist flexion never opens a gap or shows skin */
   if(!bare){
-  lathe(hand,'gauntlet24',[[0,0.048],[0.5,0.053],[1,0.051]],
-        0.105,mat,0,0.058,0,1,0.9,0.005,side>0?521:522,12);
-  ring(hand,0.051,0.010,matDark,0,0.030,0,0.9,0.08);                // gauntlet fold stack
-  ring(hand,0.048,0.011,matDark,0,-0.010,0,0.9);                    // glove cuff
-  }else box(hand,0.072,0.055,0.050,mat,0,0.012,-0.004,0,0,0,0.016,0.0025); // wrist bridge
-  /* thick padded palm (face plane locked at z=+0.024) */
-  box(hand,bare?0.086:0.092,0.108,bare?0.052:0.058,mat,0,-0.054,
-      bare?-0.002:-0.005,0,0,0,0.018,0.0032); /* bare palm slimmer, face plane kept */
-  if(!bare){ /* segmented palm pads, faces ~3mm proud of the palm face */
-  box(hand,0.036,0.056,0.013,matDark,side*0.026,-0.044,0.0205,0.08,0,-side*0.10,0.006,0.0022); // thenar pad
-  box(hand,0.032,0.050,0.013,matDark,-side*0.028,-0.048,0.0205,0.06,0,side*0.08,0.006,0.0022); // hypothenar pad
-  box(hand,0.078,0.026,0.013,matDark,0,-0.092,0.0205,0.22,0,0,0.006,0.0022); // finger-base pad
-  box(hand,0.064,0.022,0.012,matDark,0,-0.016,0.0205,-0.10,0,0,0.005,0.0022); // wrist palm pad
-  stitchRow(hand,0,-0.028,0.028,0.070,seam);                        // pad seam stitching
-  stitchRow(hand,0,-0.078,0.028,0.074,seam);
+  /* v6.72 HAND REBUILD (IMG_2465/66/2473 mutant palm): the old
+     stack measured 98mm wide x ~70mm thick (58mm palm box +
+     13mm pads proud of the face + back plates at z=-0.043 +
+     106mm gauntlet) -- a beige slab, fingers dia 19mm on
+     20.5mm centres touching/fusing, curl 45/112/168 folding
+     tips back into the palm. Real gloved hand ~84 wide x
+     34 thick. Palm FACE plane stays z=+0.024 (grip contact /
+     IK unchanged); all slimming comes off the back. */
+  lathe(hand,'gauntlet72',[[0,0.040],[0.5,0.044],[1,0.042]],
+        0.085,mat,0,0.046,0,1,0.9,0.004,side>0?521:522,12);
+  ring(hand,0.042,0.007,matDark,0,0.024,0,0.9,0.08);                // gauntlet fold stack
+  ring(hand,0.040,0.008,matDark,0,-0.008,0,0.9);                    // glove cuff
+  }else box(hand,0.064,0.048,0.036,mat,0,0.012,0.002,0,0,0,0.014,0.0025); // wrist bridge
+  /* slim palm (face plane locked at z=+0.024, back at -0.010) */
+  box(hand,bare?0.080:0.084,0.100,bare?0.030:0.034,mat,0,-0.052,
+      bare?0.009:0.007,0,0,0,0.014,0.0032);
+  if(!bare){ /* segmented palm pads, faces ~2mm proud of the palm face */
+  box(hand,0.032,0.050,0.008,matDark,side*0.024,-0.044,0.022,0.08,0,-side*0.10,0.005,0.0022); // thenar pad
+  box(hand,0.028,0.044,0.008,matDark,-side*0.026,-0.048,0.022,0.06,0,side*0.08,0.005,0.0022); // hypothenar pad
+  box(hand,0.070,0.022,0.008,matDark,0,-0.088,0.022,0.22,0,0,0.005,0.0022); // finger-base pad
+  box(hand,0.056,0.018,0.008,matDark,0,-0.016,0.022,-0.10,0,0,0.004,0.0022); // wrist palm pad
+  stitchRow(hand,0,-0.028,0.027,0.064,seam);                        // pad seam stitching
+  stitchRow(hand,0,-0.076,0.027,0.068,seam);
   /* back-of-hand hard shell: 3 angled plates, flush on the palm back */
-  box(hand,0.036,0.078,0.013,matDark,0,-0.050,-0.037,0.04,0,0.02,0.006,0.0012);
-  box(hand,0.028,0.072,0.012,matDark,-0.032,-0.048,-0.034,0.03,-0.32,-0.05,0.006,0.0012);
-  box(hand,0.028,0.072,0.012,matDark,0.032,-0.048,-0.034,0.03,0.32,0.05,0.006,0.0012);
-  stitchRow(hand,0,-0.018,-0.045,0.066,seam);
-  stitchRow(hand,0,-0.084,-0.045,0.066,seam);
+  box(hand,0.032,0.070,0.008,matDark,0,-0.050,-0.013,0.04,0,0.02,0.005,0.0012);
+  box(hand,0.024,0.064,0.008,matDark,-0.029,-0.048,-0.011,0.03,-0.32,-0.05,0.005,0.0012);
+  box(hand,0.024,0.064,0.008,matDark,0.029,-0.048,-0.011,0.03,0.32,0.05,0.005,0.0012);
+  stitchRow(hand,0,-0.018,-0.018,0.060,seam);
+  stitchRow(hand,0,-0.082,-0.018,0.060,seam);
   /* wrist strap: band + velcro patch + pull tab on the back */
-  box(hand,0.098,0.030,0.064,matDark,0,-0.004,-0.004,0,0,0,0.011,0.0020);
-  box(hand,0.056,0.022,0.008,mat,side*0.008,-0.004,-0.038,0,0,side*0.04,0.003,0.0012); // velcro patch
-  box(hand,0.020,0.034,0.007,matDark,-side*0.042,0.012,-0.026,0.5,0,side*0.35,0.003,0.0012); // pull tab
+  box(hand,0.088,0.026,0.046,matDark,0,-0.004,0.002,0,0,0,0.009,0.0020);
+  box(hand,0.050,0.020,0.006,mat,side*0.008,-0.004,-0.022,0,0,side*0.04,0.003,0.0012); // velcro patch
+  box(hand,0.018,0.030,0.006,matDark,-side*0.038,0.012,-0.014,0.5,0,side*0.35,0.003,0.0012); // pull tab
   }
   /* fingers: measured lengths, one tapered tube each + knuckle plate
      + proximal back guard; no stacked segment boxes */
   const fLen=[0.070,0.078,0.074,0.056];             // index..pinky
-  const fX=[0.031,0.0105,-0.0105,-0.030];           // index on thumb side
+  const fX=[0.030,0.010,-0.010,-0.029]; /* v6.72 centres 20mm, dia 16mm: 4mm air gap, fingers read separate */           // index on thumb side
   /* v6.58 grip curl unchanged (v6.55 wrap); relaxed = natural
      slight curl, fingertips pointing down past the palm, never
      folded back into it (LAU: static hands folded inward) */
-  const curl=(relaxed?[16,38,58]:[45,112,168])
+  const curl=(relaxed?[14,32,48]:[38,86,128]) /* v6.72 wrap, not fold-back fist */
     .map(function(d){return d*Math.PI/180;});
   const frac=[0.42,0.33,0.25];
   fLen.forEach(function(L,i){
@@ -13267,25 +13714,25 @@ function buildHandVariant(hand,side,mat,matDark,matSeam,variant,bare){
       py-=Math.cos(curl[sg])*L*frac[sg];pz+=Math.sin(curl[sg])*L*frac[sg];
       pts.push([0,py,pz]);
     }
-    const r0=i===3?0.0082:0.0095;                   // dia 0.019 (pinky 0.016)
+    const r0=i===3?0.0070:0.0080;                   // dia 0.016 (pinky 0.014)
     const f=new THREE.Mesh(taperedTubeGeo((relaxed?'finger58r_':'finger24_')+i,pts,r0,r0*0.78,8),mat);
-    f.position.set(fx,-0.100,0.004);
+    f.position.set(fx,-0.098,0.006);
     if(relaxed)f.rotation.z=side*(1.5-i)*0.032; /* gentle spread */
     f.castShadow=true;hand.add(f);
     if(bare)return;
     /* knuckle hard plate over the finger base */
-    box(hand,0.019,0.030,0.014,matDark,fx,-0.102,-0.009,0.35,0,side*(1.5-i)*0.04,0.006,0.0010);
+    box(hand,0.015,0.026,0.010,matDark,fx,-0.100,-0.004,0.35,0,side*(1.5-i)*0.04,0.005,0.0010);
     /* proximal phalanx back guard, aligned to the first segment */
     const a=curl[0],segL=L*frac[0];
-    box(hand,0.016,segL*0.92,0.007,matDark,
-        fx,-0.100-Math.cos(a)*segL/2-Math.sin(a)*0.009,
-        0.004+Math.sin(a)*segL/2-Math.cos(a)*0.009,
+    box(hand,0.013,segL*0.92,0.006,matDark,
+        fx,-0.098-Math.cos(a)*segL/2-Math.sin(a)*0.008,
+        0.006+Math.sin(a)*segL/2-Math.cos(a)*0.008,
         Math.PI-a,0,0,0.003,0.0010);
     /* joint crease stitch across the middle phalanx back */
     const a2=curl[1],my=pts[1][1]-Math.cos(a2)*L*frac[1]*0.5,
           mz=pts[1][2]+Math.sin(a2)*L*frac[1]*0.5;
-    box(hand,0.015,0.004,0.004,seam,fx,-0.100+my-Math.sin(a2)*0.0085,
-        0.004+mz-Math.cos(a2)*0.0085,Math.PI-a2,0,0,0.0015,0);
+    box(hand,0.013,0.004,0.004,seam,fx,-0.098+my-Math.sin(a2)*0.0075,
+        0.006+mz-Math.cos(a2)*0.0075,Math.PI-a2,0,0,0.0015,0);
   });
   /* thumb: 2 phalanges (0.032 + 0.028), thick, base on the side edge;
      geometry built for +X out, mirrored by scale for the left hand */
@@ -13298,16 +13745,16 @@ function buildHandVariant(hand,side,mat,matDark,matSeam,variant,bare){
      thumb is a C-clamp rail thumb, the right a grip wrap;
      either one alone at rest reads as a folded mutant) */
   const th=new THREE.Mesh(relaxed?taperedTubeGeo('thumb58r',
-    [[0,0,0],[0.010,-0.027,0.012],[0.014,-0.052,0.020]],0.011,0.0088,8)
+    [[0,0,0],[0.010,-0.027,0.012],[0.014,-0.052,0.020]],0.0095,0.0076,8)
     :side<0?taperedTubeGeo('thumb60L',
-    [[0,0,0],[0.004,-0.032,0.007],[0.008,-0.064,0.012]],0.011,0.0088,8) /* v6.60 thumb along finger axis: with the support basis (metacarpals fwd-in) it lies forward along the guard top edge; the old edge-extending thumb pointed back at the shooter */
+    [[0,0,0],[0.004,-0.032,0.007],[0.008,-0.064,0.012]],0.0095,0.0076,8) /* v6.60 thumb along finger axis: with the support basis (metacarpals fwd-in) it lies forward along the guard top edge; the old edge-extending thumb pointed back at the shooter */
     :taperedTubeGeo('thumb24',
-    [[0,0,0],[0.016,-0.024,0.014],[0.006,-0.040,0.034]],0.011,0.0088,8),mat);
+    [[0,0,0],[0.016,-0.024,0.014],[0.006,-0.040,0.034]],0.0095,0.0076,8),mat);
   th.position.set(side*0.040,-0.048,0.008);th.scale.x=side;
   th.castShadow=true;hand.add(th);
-  shell(hand,0.017,0.024,0.016,mat,side*0.040,-0.052,0.002,0.2,0,0.03); // thenar mound
+  shell(hand,0.015,0.022,0.014,mat,side*0.037,-0.052,0.004,0.2,0,0.03); // thenar mound
   if(!bare){
-  box(hand,0.018,0.030,0.008,matDark,side*(relaxed?0.050:0.046),-0.062,-0.002,
+  box(hand,0.016,0.026,0.007,matDark,side*(relaxed?0.047:0.043),-0.062,0.0,
       relaxed?0.25:(side<0?0.15:2.55),0,relaxed?-side*0.22:-side*0.55,0.004,0.0010); // thumb back guard (v6.60 L thumb runs -Y)
   stitchRow(hand,side*0.044,-0.076,0.020,0.032,seam,true);
   }
@@ -14894,7 +15341,7 @@ var STEP_PITCH=[[0,0],[0.15,0.48],[0.4,0.05],[0.7,-0.18],[0.92,-0.24],[1,0]];
    set below. A config change rebuilds the cached gun. */
 var TP_ATTACH={ar:{holo:1},smg:{},dmr:{scope:1},pistol:{},ak:{holo:1},
   p90:{holo:1},mp7:{holo:1,underbarrel:'vertical'},p340:{holo:1},
-  barrett:{scope:1}};
+  barrett:{scope:1},launcher:{optic:'scope2',underbarrel:'vertical'}};
 function tpAttachFor(op,gunId){
   var raw=null;
   if(op._attachByGun&&op._attachByGun[gunId])raw=op._attachByGun[gunId];
@@ -16138,7 +16585,8 @@ TW.animateOperator=function(op,s){
   reloadEnv*=(1-TW.clamp(s.swapAmt||0,0,1));
   const rlStage=s.reloading?(s.reloadStageName||null):null;
   const rlInfo=rlStage?tpStageInfo(tpGunId,!!s.reloadEmpty,rlStage,rt01,s.reloadMode):null;
-  const rlMode=s.reloadMode||'normal';op._tpReloadMode=rlMode;
+  const rlMode=tpGunId==='launcher'?'normal':(s.reloadMode||'normal'); /* v6.72 rockets are never dual-held/thrown */
+  op._tpReloadMode=rlMode;
   const rlT=rlInfo?rlInfo.t01:0;
   op._tpGunId=tpGunId;op._tpReloadStage=rlStage;op._tpReloadStageT=rlT;
   /* gun-action targets 0..1 (mirrors player.js _reloadPose defaults:
@@ -17680,6 +18128,10 @@ TW.animateOperator=function(op,s){
         mg.rotation.x=0;
         mg.visible=!((rlStage==='magOut'&&rlT>=(rlMode==='throw'?0.52:0.88))||
                      (rlStage==='magIn'&&rlT<0.85&&false));
+        /* v6.72 launcher: fired tube is EMPTY -- the warhead
+           (magGroup) must not sit in the mouth at ammo 0 */
+        if(tpGunId==='launcher'&&s.ammo!=null&&s.ammo<=0&&!rlStage)
+          mg.visible=false;
         if(rlStage==='fetchMag')mg.visible=true;
         if(rlStage==='dualSwap')mg.visible=rlT<0.20||rlT>=0.82;
       }
@@ -20504,6 +20956,7 @@ TW.Bot=class{
     this.suppressed=0;this.slideT=0;this.slideCd=TW.rand(4,9);this.slideDir=null;
     this.proneT=0;this.proneCd=TW.rand(3,8);this.diving=false;this.diveDir=null;this.diveVelY=0;this.diveSpeed=0; // v6.19
     this.vel={x:0,z:0};
+    this._fallVel=0; // bridge/ledge gravity (move() owns it)
   }
   eyePos(){const e=this.e;return{x:e.pos.x,y:e.pos.y+e.eyeH(),z:e.pos.z};}
   /* v6.63 campaign aggression (core.js table): ONLY campaign
@@ -20570,7 +21023,7 @@ TW.Bot=class{
     this.grenadeCd=TW.rand(6,16);
     this.slideT=0;this.slideDir=null;this.proneT=0;
     this.diving=false;this.diveDir=null;this.diveVelY=0;this.diveSpeed=0;
-    this.vel={x:0,z:0};
+    this.vel={x:0,z:0};this._fallVel=0;
     this.aimYaw=yaw;this.bodyYaw=yaw;
     this._gunAmmo={};               // both guns back to full mags
     this.ammo=TW.GUNS[this.gunId].mag;this.chambered=true;
@@ -20956,6 +21409,7 @@ TW.Bot=class{
     let sx=0,sz=0;
     for(const o of this.game.entities){
       if(o===e||!o.alive)continue;
+      if(Math.abs(o.pos.y-e.pos.y)>1.0)continue; // other floor/bridge deck
       const dx=e.pos.x-o.pos.x,dz=e.pos.z-o.pos.z,d2=dx*dx+dz*dz;
       if(d2<1.44&&d2>1e-5){const d=Math.sqrt(d2);sx+=dx/d*(1.2-d);sz+=dz/d*(1.2-d);}
     }
@@ -20972,9 +21426,35 @@ TW.Bot=class{
     if(dv>cap){dvx*=cap/dv;dvz*=cap/dv;}
     this.vel.x+=dvx;this.vel.z+=dvz;
     e.pos.x+=this.vel.x*dt;e.pos.z+=this.vel.z*dt;
-    this.game.world.collide(e.pos,e.radius,e.pos.y,e.height());
-    const gh=this.game.world.groundAt(e.pos.x,e.pos.z,e.pos.y);
-    e.pos.y=gh;
+    /* shared step contract (world.js): a top <0.9 m above the
+       feet is stepped onto/over — low platforms, bridge ramp
+       steps, curbs — with the same allowance the player gets.
+       0.9-1.8 m stays blocked for AI (nav agrees), so bots use
+       ramps/stairs/bridge decks instead of mantling cover. */
+    const falling=this._fallVel<-0.5;
+    this.game.world.collide(e.pos,e.radius,e.pos.y,e.height(),
+      falling?0.12:(TW.STEP_MAX||0.9));
+    const gh=this.game.world.groundAt(e.pos.x,e.pos.z,e.pos.y,
+      falling?0.55:(TW.STEP_MAX||0.9));
+    if(gh>=e.pos.y-0.55&&this._fallVel>=-0.5){
+      e.pos.y=gh;this._fallVel=0;e.grounded=true;e.velY=0;
+      if(!this.diving)e.diving=false;
+    }else{
+      /* walked/pushed off a bridge deck or platform edge: fall
+         under gravity instead of the old instant snap to the
+         ground below (a 6 m bridge read as a teleport). Tall
+         falls set e.diving — the existing airborne exemption
+         from the body-collision ground snap (game.js) — while
+         this.diving stays false so the brain keeps steering;
+         short step-downs keep the old snap and pose. */
+      if(e.pos.y-gh>1.4)e.diving=true;
+      this._fallVel-=17.5*dt;
+      e.pos.y+=this._fallVel*dt;
+      e.velY=this._fallVel;e.grounded=false;
+      if(e.pos.y<=gh){e.pos.y=gh;this._fallVel=0;
+        e.grounded=true;e.velY=0;if(!this.diving)e.diving=false;}
+    }
+    e.groundY=gh;
     e.speed=Math.hypot(this.vel.x,this.vel.z);
     // local fwd/lat relative to body facing (for crab animation)
     const fx=Math.sin(this.bodyYaw),fz=Math.cos(this.bodyYaw);
@@ -20986,7 +21466,10 @@ TW.Bot=class{
     if(!this.path||this.pathIdx>=this.path.length)return true;
     const wp=this.path[this.pathIdx];
     const dx=wp.x-this.e.pos.x,dz=wp.z-this.e.pos.z,d=Math.hypot(dx,dz);
-    if(d<0.75){this.pathIdx++;return this.pathIdx>=this.path.length;}
+    /* height-aware arrival: standing UNDER a bridge deck must not
+       consume the deck waypoint overhead and skip the ramp */
+    if(d<0.75&&Math.abs((wp.y||0)-this.e.pos.y)<0.95){
+      this.pathIdx++;return this.pathIdx>=this.path.length;}
     this.move(dt,{x:dx/d*speedCap,z:dz/d*speedCap},speedCap);
     return false;
   }
@@ -21819,6 +22302,11 @@ TW.Player=class{
     this._bufDebug={last:null,executed:null,count:0};
     this._coyoteT=0;this._landT=0;this._getUpT=0;
     this.jumpCrouchT=0;this._landDip=0;this._landDipVel=0; // v6.15 jump load + landing camera dip
+    /* mantle (shared jump input): null or the active climb
+       trajectory from world.probeClimb; _climbDebug mirrors it
+       for tests/HUD without exposing the collider reference */
+    this.climb=null;
+    this._climbDebug={active:false,phase:'idle',t01:0,height:0,over:false};
     this.sprintOutT=0;this._sprintOutFired=true;this._sprintAmt=0;
     this._swingDebug={minX:0,maxX:0,amp:0,handAmp:0};this._tpDist=3.1;
     this.bobPhase=0;this.swayX=0;this.swayY=0;
@@ -22055,7 +22543,7 @@ TW.Player=class{
   startInspect(){
     if(!this.e||!this.e.alive||this.inspectT>=0)return;
     const cw=this.curWeapon();
-    if(cw.reloadStage>=0||cw.boltCycleT>0||this.sprinting||this.slideT>0||this._swap||this._throw.active||this.meleeT>0)return;
+    if(cw.reloadStage>=0||cw.boltCycleT>0||this.sprinting||this.slideT>0||this.climb||this._swap||this._throw.active||this.meleeT>0)return;
     this.inspectT=0;this._inspectFired={};
     this.adsHeld=false;this.touch.ads=false;
     this.game.hudMsg('檢視武器 · '+TW.GUNS[this.gunId].name);
@@ -22091,6 +22579,9 @@ TW.Player=class{
     this._sprintAmt=0;this._sprintCancelLatch=false;
     this._buf={jump:0,slide:0,dive:0,reload:0};this._coyoteT=0;this._landT=0;this._getUpT=0;
     this.jumpCrouchT=0;this._landDip=0;this._landDipVel=0;
+    this.climb=null; // respawn never inherits a mantle
+    this._climbDebug={active:false,phase:'idle',t01:0,height:0,over:false};
+    if(e){e.climbing=false;e.climbT01=0;}
     this.inspectT=-1;this.inspectAmt=0;this._inspectFired={};
     this._swap=null;this._swapAmt=0;this._swapDebug=null;
     if(this._melee.active)this._cancelMelee();
@@ -22474,8 +22965,8 @@ TW.Player=class{
     handR.add(handRIn);
     this._handRPalm=V(-0.02,-0.128,gripZ-0.028).add(handRIn.position);
     // palm + back-of-hand, hugging the grip's rear/right side (v6.24: gloved bulk)
-    ball(handRIn,V(-0.02,-0.128,gripZ-0.028),1,glove,0.046,0.064,0.052,0.3,0);
-    ball(handRIn,V(-0.036,-0.118,gripZ-0.042),1,gloveDark,0.030,0.055,0.046,0.3,0);
+    box(handRIn,0.078,0.104,0.046,glove,V(-0.02,-0.128,gripZ-0.030),0.3,0,0.06);
+    box(handRIn,0.052,0.092,0.038,gloveDark,V(-0.038,-0.118,gripZ-0.044),0.3,0,0.10);
     box(handRIn,0.016,0.068,0.06,knuckle,V(-0.058,-0.112,gripZ-0.038),0.3,0,0.08); // dorsal pad
     box(handRIn,0.05,0.076,0.018,palmPad,V(-0.008,-0.135,gripZ-0.056),0.3,0,0);    // palm pad
     // three fingers wrap the grip front, curling to the left flank
@@ -22546,15 +23037,21 @@ TW.Player=class{
          the top-inner edge, thumb rides the inner-lower flank
          pointing forward. Wrist/elbow/forearm (Magpul) are
          byte-identical to v6.60 -- only the palm rotated. */
-      ball(handLIn,V(0.008,G.gy-G.gr*0.85,hz),1,glove,0.046,0.037,0.058,0,-0.35);
-      ball(handLIn,V(0.028,G.gy-G.gr*1.18,hz-0.004),1,gloveDark,0.037,0.039,0.056,0,-0.35);
-      box(handLIn,0.02,0.058,0.08,knuckle,V(0.034,G.gy-G.gr*1.38,hz),0,0,-0.50);
+      /* v6.71 hand rebuild (IMG_2465/66 mutant palm): flat
+         metacarpal box + separate knuckle row instead of two
+         fused ellipsoid balls that read as a white sausage */
+      box(handLIn,0.082,0.040,0.104,glove,V(0.010,G.gy-G.gr*0.92,hz),0,0,-0.18);
+      box(handLIn,0.074,0.030,0.096,gloveDark,V(0.024,G.gy-G.gr*1.24,hz-0.002),0,0,-0.30);
+      for(let i=0;i<4;i++)
+        ball(handLIn,V(G.gx+0.016,G.gy-G.gr*0.30,hz+0.040-i*0.0267),1,
+          knuckle,0.016,0.017,0.013,0,0);
+      box(handLIn,0.018,0.050,0.082,knuckle,V(0.036,G.gy-G.gr*1.42,hz),0,0,-0.50);
       box(handLIn,0.044,0.015,0.082,palmPad,V(-0.002,G.gy-G.gr*0.48,hz),0,0,-0.18); // palm pad up against guard underside
       /* thenar mound bridging palm -> thumb base under the guard */
       ball(handLIn,V(-0.004,G.gy-G.gr*0.78,hz+0.038),1,glove,0.034,0.030,0.046,0,-0.2);
       const fingerTips=[];
       for(let i=0;i<4;i++){
-        const z=hz+0.040-i*0.0267,r=0.0155-(i===3?0.0018:i*0.0004);
+        const z=hz+0.040-i*0.0267,r=0.0138-(i===3?0.0018:i*0.0004);
         const tip=V(G.gx*0.30,G.gy+G.gr+0.012,z);
         fingerTips.push(tip);
         finger(handLIn,[V(G.gx*0.55,G.gy-G.gr-0.014,z),
@@ -22572,7 +23069,7 @@ TW.Player=class{
                       thumbTip],0.0165,glove);
       /* wrist/elbow unchanged from v6.60 Magpul chain */
       const wrist=V(0.092,-0.088,hz-0.082),elbow=V(0.27,-0.36,hz-0.37);
-      limb(handLIn,V(0.030,G.gy-G.gr*0.95,hz-0.042),wrist,0.041,0.047,glove,14);
+      limb(handLIn,V(0.030,G.gy-G.gr*0.95,hz-0.042),wrist,0.034,0.043,glove,14);
       ball(handLIn,V(0.052,-0.058,hz-0.062),1,gloveDark,0.046,0.042,0.046,0,-0.3);
       arm(handLIn,wrist,elbow,V(0.43,-0.58,hz-0.64),0.050,'L');
       this._handDebugL={thumbTip:thumbTip,fingerTips:fingerTips,
@@ -22923,6 +23420,7 @@ TW.Player=class{
   _swapReady(){return !this._swap||(this._swap.phase==='in'&&
     this._swap.t/this._swap.durIn>=0.75);}
   switchGun(id){
+    if(this.climb)return; // hands on the ledge
     /* v6.37 a field pickup is drawable in-match even though it is
        not in the saved loadout pair */
     if(window.TW&&TW.Loadout&&TW.Loadout.allows&&!TW.Loadout.allows(id)&&
@@ -23108,6 +23606,7 @@ TW.Player=class{
       for(const st of w.reloadPlan)st.dur*=m;
   }
   startReload(){
+    if(this.climb){this._buffer('reload',1.0);return false;}
     const w=this.curWeapon(),def=TW.GUNS[this.gunId];
     const cap=this.magCap()+(w.chambered?1:0);
     /* v6.43b: reload pressed mid-swap queues for the drawn gun
@@ -23148,7 +23647,7 @@ TW.Player=class{
     TW.vibrate(Math.round(TW.clamp(45+amount,50,90)),'hurt',130);
   }
   toggleCrouch(){
-    const e=this.e;if(!e.alive)return;
+    const e=this.e;if(!e||!e.alive||this.climb)return;
     if(e.stance===TW.STANCE.CROUCH)e.stance=TW.STANCE.STAND;else e.stance=TW.STANCE.CROUCH; // prone->crouch too
   }
   /* ---- v6.43b input buffering + action cancels ----
@@ -23190,8 +23689,154 @@ TW.Player=class{
     this.game.updateAmmoHud();this._updateReloadHud();
     return true;
   }
+  /* ---- mantle: the SAME jump input climbs ----
+     Facing (or moving toward) a 0.9-1.8 m obstacle, jump starts
+     a checked mantle trajectory instead of a ballistic jump:
+     load crouch -> pull up to the edge -> swing over / step onto
+     the top -> land with the shoulder settle. Below 0.9 m the
+     grounded step allowance in world.collide/groundAt walks
+     straight over; above 1.8 m probeClimb returns null and the
+     press stays an ordinary jump against the wall. The body
+     animation reuses the existing air pose + jumpCrouch load
+     (groundY stays at the take-off floor while pulling up, so
+     airH and the leg tuck rise with the body); e.climbing /
+     e.climbT01 are published for the character layer. */
+  _climbWishDir(){
+    let ix=0,iz=0;
+    if(this.down('forward'))iz+=1;if(this.down('back'))iz-=1;
+    if(this.down('left'))ix-=1;if(this.down('right'))ix+=1;
+    ix+=this.touch.moveX;iz+=this.touch.moveY;
+    const fx=-Math.sin(this.yaw),fz=-Math.cos(this.yaw);
+    const rx=Math.cos(this.yaw),rz=-Math.sin(this.yaw);
+    const il=Math.hypot(ix,iz);
+    if(il<0.18)return{x:fx,z:fz,fx:fx,fz:fz,input:false};
+    const wx=(fx*iz+rx*ix)/il,wz=(fz*iz+rz*ix)/il;
+    return{x:wx,z:wz,fx:fx,fz:fz,input:true};
+  }
+  _tryClimb(){
+    const e=this.e,g=this.game;
+    if(!e||!e.alive||this.climb||this.diving||!g.world||
+       !g.world.probeClimb)return false;
+    if(this._throw.active||this.meleeT>0||this._swap)return false;
+    if(e.stance===TW.STANCE.PRONE)return false; // get up first
+    if(this.slideT>0&&this._slideAge()<0.12)return false;
+    if(!e.grounded&&this._coyoteT<=0)return false;
+    const wish=this._climbWishDir();
+    /* mantle toward where the body faces: a forward diagonal is
+       fine, strafing sideways into a wall or backing into one
+       stays a plain jump */
+    if(wish.x*wish.fx+wish.z*wish.fz<0.25)return false;
+    const probe=g.world.probeClimb(e.pos,wish.x,wish.z,e.pos.y,
+      e.radius,TW.ACTOR_HEIGHT||1.8);
+    if(!probe)return false;
+    if(this.slideT>0)this._cancelSlide(TW.STANCE.STAND);
+    e.stance=TW.STANCE.STAND;
+    this.mounted=false;this.sprinting=false; // sprint pose blends out
+    this.cancelInspect();this.jumpCrouchT=0;this._coyoteT=0;
+    const entrySpeed=Math.hypot(this.vel.x,this.vel.z);
+    const dur=TW.clamp(0.48+probe.height*0.20+
+      Math.max(0,probe.dist-0.4)*0.25+
+      Math.max(0,probe.depth-0.4)*0.10+
+      Math.max(0,probe.topY-probe.y-0.9)*0.12,0.58,1.0);
+    this.climb={
+      t:0,dur:dur,world:g.world,col:probe.col,
+      fromX:e.pos.x,fromY:e.pos.y,fromZ:e.pos.z,
+      edgeX:probe.edgeX,edgeZ:probe.edgeZ,topY:probe.topY,
+      endX:probe.x,endY:probe.y,endZ:probe.z,
+      dirX:probe.dirX,dirZ:probe.dirZ,height:probe.height,
+      depth:probe.depth,over:probe.over,fallAfter:probe.fallAfter,
+      exitSpeed:TW.clamp(entrySpeed*0.55,1.5,3.1),
+      expectX:e.pos.x,expectZ:e.pos.z,phase:'load'};
+    e.grounded=false;e.groundY=e.pos.y;
+    e.climbing=true;e.climbT01=0;e.climbHeight=probe.height;
+    this.vel.y=0;
+    this._climbDebug={active:true,phase:'load',t01:0,
+      height:+probe.height.toFixed(2),over:probe.over};
+    this.settleImpulse(0.45,'climbGrab',true);
+    if(TW.Audio.footstep)TW.Audio.footstep(false);
+    return true;
+  }
+  _cancelClimb(){
+    const e=this.e;
+    this.climb=null;
+    this._climbDebug={active:false,phase:'idle',t01:0,height:0,over:false};
+    if(e){e.climbing=false;e.climbT01=0;e.jumpCrouch=0;}
+  }
+  /* advance the mantle trajectory; replaces ground movement for
+     its duration while camera/viewmodel/ADS-exit keep updating
+     in update() around it */
+  _updateClimb(dt,fx,fz,rx,rz){
+    const e=this.e,c=this.climb;
+    if(!c)return;
+    /* a scripted sequence / respawn that teleported the body
+       owns it now: never drag it back onto the old trajectory */
+    if(this.game.world!==c.world||(c.col&&c.col.disabled)||
+       TW.dist2D(e.pos.x,e.pos.z,c.expectX,c.expectZ)>0.75){
+      this._cancelClimb();
+      e.grounded=false;this.vel.y=Math.min(this.vel.y,0);
+      return;
+    }
+    c.t+=dt;
+    const u=TW.clamp(c.t/c.dur,0,1);
+    const prevX=e.pos.x,prevZ=e.pos.z;
+    const approachX=c.edgeX-c.dirX*(e.radius*0.82);
+    const approachZ=c.edgeZ-c.dirZ*(e.radius*0.82);
+    const topIn=Math.min(Math.max(c.depth*0.5,0.22),0.46);
+    const topX=c.edgeX+c.dirX*topIn,topZ=c.edgeZ+c.dirZ*topIn;
+    let x,z,y,velY=0;
+    if(u<0.16){                       // load: dip, hands to the edge
+      const k=sstep01(u/0.16);c.phase='load';
+      x=TW.lerp(c.fromX,approachX,k);z=TW.lerp(c.fromZ,approachZ,k);
+      y=c.fromY-Math.sin(k*Math.PI)*0.055;
+      e.jumpCrouch=k;e.groundY=c.fromY;
+    }else if(u<0.62){                 // pull up onto the edge
+      const k=sstep01((u-0.16)/0.46);c.phase='pull';
+      x=TW.lerp(approachX,topX,k);z=TW.lerp(approachZ,topZ,k);
+      y=TW.lerp(c.fromY,c.topY+0.07,k);
+      e.jumpCrouch=1-k*0.7;e.groundY=c.fromY;
+      velY=(c.topY-c.fromY)*1.6*(1-k)+0.3;
+    }else{                            // swing over / step down
+      const k=sstep01((u-0.62)/0.38);c.phase='over';
+      x=TW.lerp(topX,c.endX,k);z=TW.lerp(topZ,c.endZ,k);
+      y=TW.lerp(c.topY+0.07,c.endY,k)+Math.sin(k*Math.PI)*0.05;
+      e.jumpCrouch=0.3*(1-k);
+      e.groundY=TW.lerp(c.fromY,c.endY,k);
+      velY=-1.3*k;
+    }
+    e.pos.x=x;e.pos.z=z;e.pos.y=y;
+    c.expectX=x;c.expectZ=z;
+    const inv=1/Math.max(dt,0.001);
+    this.vel.x=(x-prevX)*inv;this.vel.z=(z-prevZ)*inv;
+    this.vel.y=velY;e.velY=velY;
+    e.speed=Math.hypot(this.vel.x,this.vel.z);
+    e.fwdVel=this.vel.x*fx+this.vel.z*fz;
+    e.latVel=-(this.vel.x*rx+this.vel.z*rz);
+    e.sprinting=false;e.sliding=false;e.diving=false;
+    e.climbT01=u;
+    this._climbDebug={active:true,phase:c.phase,
+      t01:+u.toFixed(3),height:+c.height.toFixed(2),over:c.over};
+    if(u>=1){
+      const fallAfter=c.fallAfter;
+      e.pos.x=c.endX;e.pos.y=c.endY;e.pos.z=c.endZ;
+      e.groundY=c.endY;e.jumpCrouch=0;
+      this.vel.x=c.dirX*c.exitSpeed;this.vel.z=c.dirZ*c.exitSpeed;
+      this.vel.y=fallAfter?-0.6:0;e.velY=this.vel.y;
+      e.grounded=!fallAfter;
+      e.speed=c.exitSpeed;
+      e.fwdVel=this.vel.x*fx+this.vel.z*fz;
+      e.latVel=-(this.vel.x*rx+this.vel.z*rz);
+      this._landT=0.18;
+      this._cancelClimb();
+      this.settleImpulse(0.7,'climbLand',true);
+      this._landDipVel-=0.55;
+      if(TW.Audio.footstep)TW.Audio.footstep(false);
+      TW.vibrate(24,'climbLand',90);
+      this._execBuffers(); // a press buffered mid-mantle still lands
+    }
+  }
   _doJump(fromBuffer){
     const e=this.e;
+    if(this._tryClimb())return; // jump input = mantle when in reach
     if(e.stance===TW.STANCE.CROUCH)e.stance=TW.STANCE.STAND;
     this.mounted=false;this.cancelInspect();this._coyoteT=0;
     /* v6.15 standing jump loads first (LAU: must not rise stiff and
@@ -23203,11 +23848,13 @@ TW.Player=class{
   }
   _execBuffers(){
     const e=this.e;
-    if(!e||!e.alive||this.diving)return;
+    if(!e||!e.alive||this.diving||this.climb)return;
     const speed=Math.hypot(this.vel.x,this.vel.z);
     if(this._buf.jump>0){
       if(this.slideT>0&&this._slideAge()>=0.12){
-        this._bufExec('jump');this._cancelSlide(TW.STANCE.STAND);
+        this._bufExec('jump');
+        if(this._tryClimb())return;
+        this._cancelSlide(TW.STANCE.STAND);
         this.vel.y=4.6;e.grounded=false;this._coyoteT=0;
         this.cancelInspect();this.settleImpulse(0.35,'slideJump',true);
         return;
@@ -23242,6 +23889,7 @@ TW.Player=class{
      to 3.4 (landing momentum). */
   crouchOrSlide(){
     const e=this.e;if(!e||!e.alive||this.diving||this.slideT>0)return;
+    if(this.climb){this._buffer('slide',0.6);return;}
     if(!e.grounded){this._buffer('slide');return;}
     if(e.stance===TW.STANCE.STAND&&
        (e.speed>=4.2||(this._landT>0&&e.speed>=3.4)))this.startSlide();
@@ -23268,6 +23916,7 @@ TW.Player=class{
      v6.43b: airborne / late-slide press buffers the dive. */
   proneOrDive(){
     const e=this.e;if(!e||!e.alive||this.diving)return;
+    if(this.climb){this._buffer('dive',0.6);return;}
     if(this.slideT>0||!e.grounded){this._buffer('dive');return;}
     if(e.stance===TW.STANCE.PRONE){
       e.stance=TW.STANCE.STAND;this.diveSlideT=0;   // get up (hand push -> crouch -> stand)
@@ -23295,8 +23944,10 @@ TW.Player=class{
   }
   jump(){
     const e=this.e;if(!e||!e.alive||this.diving)return;
-    if(this.slideT>0){                 // slide-jump cancel
+    if(this.climb){this._buffer('jump',0.6);return;}
+    if(this.slideT>0){                 // slide-jump cancel / mantle
       if(this._slideAge()>=0.12){
+        if(this._tryClimb())return;
         this._cancelSlide(TW.STANCE.STAND);
         this.vel.y=4.6;e.grounded=false;this._coyoteT=0;
         this.cancelInspect();this.settleImpulse(0.35,'slideJump',true);
@@ -23316,7 +23967,7 @@ TW.Player=class{
   interruptReload(){/* stage progress is kept — staged reload resumes later */}
   interact(){
     const g=this.game,e=this.e;
-    if(!e||!e.alive)return;
+    if(!e||!e.alive||this.climb)return;
     /* v6.37 dropped gun in reach wins over doors/mount: it is the
        thing the pickup prompt is showing for this same key */
     if(g.tryPickupDroppedGun&&g.tryPickupDroppedGun())return;
@@ -23346,7 +23997,7 @@ TW.Player=class{
      cancel costs nothing. */
   throwGrenade(){
     const e=this.e;
-    if(!e||!e.alive||this.grenades<=0||this._swap||this._throw.active)return false;
+    if(!e||!e.alive||this.grenades<=0||this._swap||this.climb||this._throw.active)return false;
     const w=this.curWeapon();
     if(w.reloadStage>=0||w.boltCycleT>0||this.inspectT>=0||
        this.slideT>0||this.diving||this.meleeT>0)return false;
@@ -23430,7 +24081,7 @@ TW.Player=class{
      ADS are cancelled by the swing. */
   melee(){
     const e=this.e;
-    if(!e||!e.alive||this.meleeT>0||this._swap||this._throw.active)return false;
+    if(!e||!e.alive||this.meleeT>0||this._swap||this.climb||this._throw.active)return false;
     const w=this.curWeapon();
     if(w.reloadStage>=0||w.boltCycleT>0||this.inspectT>=0||
        this.slideT>0||this.diving||e.stance===TW.STANCE.PRONE)return false;
@@ -23560,7 +24211,8 @@ TW.Player=class{
     if(!e)return;
     this._updateMelee(dt); // v6.34 buttstock clock (hit at smash)
     this._time+=dt;
-    if(!e.alive){this.mouseDown=false;this.adsHeld=false;
+    if(!e.alive){if(this.climb)this._cancelClimb();
+      this.mouseDown=false;this.adsHeld=false;
       this._buf={jump:0,slide:0,dive:0,reload:0};
       this.touch.firing=false;this.touch.ads=false;
       this.ads=0;this._scopeAmt=0;      // v6.37 no scoped corpse view
@@ -23634,7 +24286,7 @@ TW.Player=class{
        cancelling sprint is unchanged. */
     const reloadingNow=this.curWeapon().reloadStage>=0;
     const wantSprint=wantSprintRaw&&!adsInput&&!fireInput&&this.ads<0.05
-      &&this.sprintOutT<=0&&!this._throw.active&&!reloadingNow;
+      &&this.sprintOutT<=0&&!this._throw.active&&!reloadingNow&&!this.climb;
     this.sprinting=wantSprint&&e.speed>3.4;
     this._sprintAmt=TW.smooth(this._sprintAmt,this.sprinting?1:0,dt*7);
     const eff=this.effectiveStats();
@@ -23701,6 +24353,11 @@ TW.Player=class{
     /* v6.43b queued actions whose gate just opened (slide-entry
        jump, slide-end dive, prone get-up jump, post-swap reload) */
     this._execBuffers();
+    /* mantle trajectory owns the body while it runs; every
+       other system (camera, viewmodel, ADS exit) still updates */
+    let latAccel=0;
+    if(this.climb)this._updateClimb(dt,fx,fz,rx,rz);
+    else{
     /* acceleration: snappy strafe, but capped so launches and braking
        take real time the body animation can coordinate with (v6) */
     /* v6.43b air control 1.35 -> 2.1: jump direction was near
@@ -23745,19 +24402,31 @@ TW.Player=class{
         g.fx.burst({x:e.pos.x-this._diveDir.x*0.5,y:e.pos.y+0.07,
           z:e.pos.z-this._diveDir.z*0.5},0xa89880,7,1.4,0.6,2.8,0.45);}
     }
-    const latAccel=((this.vel.x-prevVx)*rx+(this.vel.z-prevVz)*rz)/Math.max(dt,0.001);
+    latAccel=((this.vel.x-prevVx)*rx+(this.vel.z-prevVz)*rz)/Math.max(dt,0.001);
     e.pos.x+=this.vel.x*dt;e.pos.z+=this.vel.z*dt;
-    g.world.collide(e.pos,e.radius,e.pos.y,e.height());
+    /* step contract: grounded, a <0.9 m top is stepped onto (no
+       push-out, groundAt lifts); airborne, only a near-level top
+       is ignored so a jump cannot drift into a 0.9-1.8 m wall
+       and snap onto it — that band is mantle-only */
+    g.world.collide(e.pos,e.radius,e.pos.y,e.height(),
+      e.grounded?(TW.STEP_MAX||0.9):0.12);
     /* gravity / ground */
-    const gh=g.world.groundAt(e.pos.x,e.pos.z,e.pos.y);
+    const gh=g.world.groundAt(e.pos.x,e.pos.z,e.pos.y,
+      e.grounded?(TW.STEP_MAX||0.9):0.55);
     e.groundY=gh;
     if(e.grounded&&this.vel.y<=0){
       if(gh<e.pos.y-0.55){e.grounded=false;this.vel.y=0;} // walked off edge
+      else if(gh>e.pos.y+0.45){
+        /* tall step-up (0.45-0.9 m): rise fast enough that the
+           shins clear the face instead of clipping through it
+           while the centre is already over the top */
+        e.pos.y=Math.max(TW.smooth(e.pos.y,gh,dt*34),gh-0.18);
+      }
       else e.pos.y=TW.smooth(e.pos.y,gh,dt*22);
     }
     if(!e.grounded){
       this.vel.y-=17.5*dt;e.pos.y+=this.vel.y*dt;
-      if(e.pos.y<=gh){
+      if(e.pos.y<=gh&&this.vel.y<=0.5){
         const impact=-this.vel.y;
         e.pos.y=gh;e.grounded=true;
         /* v6.15 landing inertia: camera sinks and rebounds, gun seats
@@ -23804,6 +24473,7 @@ TW.Player=class{
        directly, so they never saw it. */
     e.latVel=-(this.vel.x*rx+this.vel.z*rz);
     e.sprinting=this.sprinting;e.sliding=this.slideT>0;e.diving=this.diving;e.diveSlide=this.diveSlideT>0;
+    } /* end non-mantle movement */
     /* v6.9 hard stop FP sync: viewmodel seats into the shoulder as
        the brake pose lands (same settle spring, one writer) */
     const stopAmt=e.op?(e.op._stopAmt||0):0;
@@ -23838,7 +24508,7 @@ TW.Player=class{
     const swapDrawTail=!this._swap||(this._swap.phase==='in'&&
       this._swap.t/this._swap.durIn>=0.55);
     const wantAds=(this.adsHeld||this.touch.ads)&&!this.sprinting&&this.slideT<=0&&
-      !this.diving&&this.curWeapon().reloadStage<0&&this.inspectT<0&&swapDrawTail&&
+      !this.diving&&!this.climb&&this.curWeapon().reloadStage<0&&this.inspectT<0&&swapDrawTail&&
       !(this._throw.active&&!this._throw.released); // prone ADS allowed
     /* v6.43b ease-out ADS curve, normalised so full raise still
        takes eff.adsTime (gunsmith adsTime mult preserved): the
@@ -23867,7 +24537,7 @@ TW.Player=class{
       }
       /* v6.54: sprint no longer freezes reload (reload blocks
          sprint instead); slide/swap still freeze progress */
-      const blocked=this.slideT>0||!!this._swap;
+      const blocked=this.slideT>0||!!this._swap||!!this.climb; // hands on ledge
       if(!blocked){
         w.reloadT+=dt;
         while(w.reloadStage>=0&&w.reloadStage<w.reloadPlan.length&&
@@ -23892,7 +24562,7 @@ TW.Player=class{
     }
     /* v6.22 AX50 bolt cycle: lift-pull(eject)-push-down, fire locked.
        Foley is staged off the same t01 the pose uses. */
-    if(w.boltCycleT>0&&w.reloadStage<0&&!this._swap){
+    if(w.boltCycleT>0&&w.reloadStage<0&&!this._swap&&!this.climb){
       const total=gunDef.boltCycle||1;
       const prev01=1-w.boltCycleT/total;
       w.boltCycleT=Math.max(0,w.boltCycleT-dt);
@@ -23950,7 +24620,7 @@ TW.Player=class{
     /* v6.43b fire tail-cancels a seated reload, shot same frame */
     if(this.mouseDown||this.touch.firing)this._cancelReloadTail();
     const firing=(this.mouseDown||this.touch.firing)
-      &&!this.sprinting&&this.sprintOutT<=0.08&&!this.diving&&this.meleeT<=0
+      &&!this.sprinting&&this.sprintOutT<=0.08&&!this.diving&&!this.climb&&this.meleeT<=0
       &&!(this._throw.active&&!this._throw.released); // slide/prone/dive-land fire allowed
     if(firing&&this.inspectT>=0)this.cancelInspect(); // firing interrupts inspect
     const swapBuffered=!!(this._swap&&this._swap.fireBuffered&&
@@ -24644,7 +25314,7 @@ TW.Player=class{
        out so it never freezes mid-air. ---- */
     const w=this.curWeapon(),def=TW.GUNS[this.gunId];
     const reloading=w.reloadStage>=0;
-    const blocked=reloading&&(this.slideT>0||!!this._swap);
+    const blocked=reloading&&(this.slideT>0||!!this._swap||!!this.climb);
     const amtTarget=(reloading&&!blocked)?1:0;
     this._rlAmt=TW.smooth(this._rlAmt,amtTarget,dt*(amtTarget>this._rlAmt?6.5:8.5));
     const amt=this._rlAmt;
@@ -24702,6 +25372,18 @@ TW.Player=class{
       this._throwEnv=env;
       px-=0.025*env;py-=0.055*env;pz+=0.02*env;
       rX+=0.14*env;rZ+=0.20*env;
+    }
+    /* mantle: gun + both hands sink and cant as one unit while
+       the body pulls up (hands stay on the gun; the ledge grab
+       reads from the camera trajectory + TP air pose), then the
+       settle spring seats it back into the shoulder on landing */
+    this._climbEnv=0;
+    if(this.climb){
+      const cu=TW.clamp(this.climb.t/this.climb.dur,0,1);
+      const env=Math.sin(cu*Math.PI);
+      this._climbEnv=env;
+      px+=0.035*env;py-=0.135*env;pz+=0.055*env;
+      rX+=0.38*env;rZ+=0.18*env;
     }
     /* v6.34 buttstock melee FP pose; v6.35 pushed the unit to
        pz -0.90 to shrink the rigid gun-child sleeves, which made
@@ -25566,6 +26248,7 @@ TW.WEAPON_SILHOUETTES={
   arctic:'<path d="M3 16h12l4-3h26l28 1.5h20v3.5H72l-1 2.5h-8l-2 8h-6l2-8h-8l-2 6h-5l1.5-6H30l-3.5 4.5h-6L23 18H10l-7 3zM36 13V9h16v4M64 20l5 8M72 20l-1 8"/>',
   chassis:'<path d="M3 16h12l4-3h26l28 1.5h20v3.5H72l-1 2.5h-8l-2 8h-6l2-8h-8l-2 6h-5l1.5-6H30l-3.5 4.5h-6L23 18H10l-7 3zM36 13V9h17v4M42 9V6h8v3M64 20l6 8.5M72 20l-1 8.5M14 18l8 6"/>',
   longbow:'<path d="M3 15h12l4-3h26l27 2h20v4H70l-2 3h-8l-2.5 8h-6l2-8h-8l-2 6h-5l1.5-6H28l-3.5 4.5h-6L21 18H9l-6 3zM35 12V8h16v4M62 20l5 8M70 20l-1 8"/>',
+  launcher:'<path d="M3 7l9 4v8L3 23zM12 11h52v8H12zM64 8l16 7-16 7zM80 15h12M30 19l-2 9h7l2-9zM46 19v8h6v-8zM36 5h16v6H36z"/>',
 };
 TW.weaponSilhouette=function(id,cls){
   const key=TW.WEAPON_SILHOUETTES[id]?id:'ar';
@@ -25764,7 +26447,7 @@ TW.Game=class{
     /* v6.1 phone landscape: orientBlocked freezes the match while a
        phone is held in portrait (separate from settings pause) */
     this.isPhone=false;this.orientBlocked=false;this.lastLockResult=null;
-    this.entities=[];this.grenades=[];this.world=null;this.mapDef=null;
+    this.entities=[];this.grenades=[];this.rockets=[];this.world=null;this.mapDef=null;
     this.droppedGuns=[];this._pickupPromptEl=null; // v6.37 (game2.js)
     this.score={ally:0,enemy:0};this.scoreLimit=60;this.time=0;
     this.selectedMap='office'; // v6.33 first battle map
@@ -26505,7 +27188,10 @@ TW.Game=class{
     const cls=gd.category||gd.type||gd.cls||gd.role;
     if(typeof cls==='string'&&cls)parts.push(
       {rifle:'步槍',smg:'衝鋒槍',sniper:'狙擊槍',pistol:'手槍',
-       dmr:'精確射手',shotgun:'霰彈槍',lmg:'輕機槍',marksman:'射手步槍'}[cls]||cls);
+       dmr:'精確射手',shotgun:'霰彈槍',lmg:'輕機槍',marksman:'射手步槍',launcher:'火箭筒'}[cls]||cls);
+    if(gd.rocket){parts.push('直擊 '+gd.dmg,'爆炸半徑 '+gd.splashRadius+'m',
+      '單發裝填','換彈 '+gd.reloadTime.toFixed(2)+'s','備彈 '+gd.reserve);
+      return parts.join(' · ');}
     if(gd.dmg!=null)parts.push('傷害 '+gd.dmg);
     if(gd.rpm!=null)parts.push('射速 '+gd.rpm);
     if(gd.mag!=null)parts.push('彈匣 '+gd.mag);
@@ -26728,7 +27414,10 @@ TW.Game=class{
       row.className='attach-cat';row.dataset.cat=cat.id;
       const head=document.createElement('div');
       head.className='attach-cat-name';
-      head.textContent=TW.ATTACH_CAT_ZH[cat.id]||cat.id;
+      head.textContent=(gunId==='launcher'?
+        {optic:'瞄準鏡',laser:'雷射',underbarrel:'下握把',stock:'尾噴罩',
+         barrel:'發射管',muzzle:'管口',magazine:'火箭彈'}[cat.id]:null)||
+        TW.ATTACH_CAT_ZH[cat.id]||cat.id;
       row.appendChild(head);
       const wrap=document.createElement('div');
       wrap.className='attach-opts';
@@ -26741,6 +27430,11 @@ TW.Game=class{
           '<span class="attach-opt-name"></span>'+
           '<span class="attach-opt-delta"></span>';
         b.querySelector('.attach-opt-name').textContent=
+          (gunId==='launcher'?({stock:{standard:'標準喇叭口',light:'輕型喇叭口',
+             heavy:'重型防爆罩',none:'直切管尾'},
+            barrel:{standard:'標準管',short:'短管',long:'長管',heavy:'厚壁管'},
+            muzzle:{none:'平管口',brake:'洩壓環',flash:'擴口管'},
+            magazine:{standard:'標準火箭彈',fast:'快速裝填火箭彈'}}[cat.id]||{})[opt]:null)||
           (TW.ATTACH_OPT_ZH[cat.id]||{})[opt]||opt;
         wrap.appendChild(b);
       }
@@ -27870,7 +28564,7 @@ TW.Game=class{
     this._pointLightsForce=true;
     this._updatePointLights(performance.now());
     for(const e of this.entities)if(e.op)this.scene.remove(e.op.root);
-    this.entities=[];this.grenades=[];
+    this.entities=[];this.grenades=[];this.rockets=[];
   }
   buildAtmosphere(env){
     // floating dust motes around camera (v6.47 count by tier)
@@ -28607,6 +29301,11 @@ Object.assign(TW.Game.prototype,{
   },
   fireBullet(shooter,origin,dir,def,opts){
     opts=opts||{};
+    /* v6.72 launcher: real projectile, not hitscan. Player and
+       bot paths both funnel here, so one intercept covers both;
+       campaign wrappers that replace fireBullet keep their own
+       behaviour (launcher is a multiplayer/range pick). */
+    if(def.rocket)return this.spawnRocket(shooter,origin,dir,def,opts);
     /* v6.67 shotgun pellets: one shell = def.pellets rays in a
        cone, each carrying def.dmg; audio/eject/hearing once. */
     if(def.pellets>1&&!opts._pellet){
@@ -29402,6 +30101,130 @@ Object.assign(TW.Game.prototype,{
       }
     }
   },
+  spawnRocket(shooter,origin,dir,def,opts){
+    opts=opts||{};
+    shooter.lastShotT=this.time;
+    if(!this.rockets)this.rockets=[];
+    if(!this._rocketPool)this._rocketPool=[];
+    let mesh=this._rocketPool.pop();
+    if(!mesh){mesh=TW.buildRocketMesh();this.scene.add(mesh);}
+    mesh.visible=true;
+    const pos={x:origin.x+dir.x*0.9,y:origin.y+dir.y*0.9,z:origin.z+dir.z*0.9};
+    mesh.position.set(pos.x,pos.y,pos.z);
+    mesh.lookAt(pos.x+dir.x,pos.y+dir.y,pos.z+dir.z);
+    const speed=(def.projectileSpeed||42)*(opts.rangeMult||1);
+    this.rockets.push({mesh:mesh,pos:pos,owner:shooter,def:def,
+      vel:{x:dir.x*speed*0.62,y:dir.y*speed*0.62,z:dir.z*speed*0.62},
+      dir:{x:dir.x,y:dir.y,z:dir.z},speed:speed,age:0,trailT:0,
+      dmgMult:opts.dmgMult||1,radius:def.splashRadius||5.4,
+      dmg:(def.splashDmg||135)*(opts.dmgMult||1)});
+    /* muzzle blast + backblast cone behind the venturi */
+    const muzzle=opts.muzzle||new THREE.Vector3(pos.x,pos.y,pos.z);
+    this.fx.muzzle(muzzle,dir,def,{fromPlayer:!!opts.fromPlayer,shooter:shooter,
+      distToPlayer:0});
+    const rear=new THREE.Vector3(origin.x-dir.x*1.15,origin.y-dir.y*1.15-0.05,
+      origin.z-dir.z*1.15);
+    const back={x:-dir.x,y:-dir.y,z:-dir.z};
+    this.fx.muzzle(rear,back,def,{fromPlayer:!!opts.fromPlayer,shooter:shooter,
+      distToPlayer:0});
+    this.fx.burst(rear,0x9aa0a4,26,3.2,0.9,0.6,0.4);
+    const pe=this.player.e;
+    const distP=pe?TW.dist2D(shooter.pos.x,shooter.pos.z,pe.pos.x,pe.pos.z):0;
+    TW.Audio.shot(shooter.isPlayer?0:TW.clamp(distP/55,0,1),'barrett');
+    for(const e of this.entities)
+      if(e.bot&&e.alive&&e!==shooter)e.bot.hear(shooter.pos.x,shooter.pos.z,1);
+    /* backblast danger area: 3m cone behind the tube */
+    for(const e of this.entities){
+      if(!e.alive||e===shooter)continue;
+      const dx=e.pos.x-origin.x,dy=(e.pos.y+0.9)-origin.y,dz=e.pos.z-origin.z;
+      const d=Math.hypot(dx,dy,dz);
+      if(d<3.2&&d>0.01&&(dx*back.x+dy*back.y+dz*back.z)/d>0.72)
+        this.damage(e,42*(1-d/3.2),e.team===shooter.team?null:shooter,false,
+          {x:back.x,y:0.2,z:back.z},{kind:'explosion',power:30,blast:d});
+    }
+    if(shooter.isPlayer)this.rangeShots++;
+    if(pe&&distP<14)this.player.shake=Math.min(1,this.player.shake+0.35);
+  },
+  updateRockets(dt){
+    if(!this.rockets||!this.rockets.length)return;
+    for(let i=this.rockets.length-1;i>=0;i--){
+      const rk=this.rockets[i];rk.age+=dt;
+      /* motor accelerates to cruise, slight gravity drop */
+      const sp=Math.hypot(rk.vel.x,rk.vel.y,rk.vel.z)||1;
+      const target=rk.speed,ns=Math.min(target,sp+55*dt);
+      rk.vel.x*=ns/sp;rk.vel.y*=ns/sp;rk.vel.z*=ns/sp;
+      rk.vel.y-=2.2*dt;
+      const stepLen=Math.hypot(rk.vel.x,rk.vel.y,rk.vel.z)*dt;
+      const steps=Math.max(1,Math.ceil(stepLen/0.45));
+      let hit=null;
+      for(let st=0;st<steps&&!hit;st++){
+        const d={x:rk.vel.x,y:rk.vel.y,z:rk.vel.z};
+        const dl=Math.hypot(d.x,d.y,d.z)||1;d.x/=dl;d.y/=dl;d.z/=dl;
+        const seg=stepLen/steps;
+        const wh=this.world.raycast(rk.pos,d,seg+0.05);
+        let bestT=wh?wh.t:Infinity,bestEnt=null,bestTarget=null;
+        for(const e of this.entities){
+          if(e===rk.owner||!e.alive)continue;
+          const h=this.rayVsEntity(rk.pos,d,e,Math.min(seg+0.05,bestT));
+          if(h&&h.t<bestT){bestT=h.t;bestEnt=e;bestTarget=null;}
+        }
+        for(const tg of this.world.targets){
+          if(!tg.alive)continue;
+          const cy=tg.kind==='steel'?0.85:1.45;
+          const dx=tg.x-rk.pos.x,dy=cy-rk.pos.y,dz=tg.z-rk.pos.z;
+          const t=dx*d.x+dy*d.y+dz*d.z;
+          if(t<0||t>Math.min(seg+0.05,bestT))continue;
+          const px=rk.pos.x+d.x*t-tg.x,py=rk.pos.y+d.y*t-cy,pz=rk.pos.z+d.z*t-tg.z;
+          if(px*px+py*py+pz*pz<0.20){bestT=t;bestTarget=tg;bestEnt=null;}
+        }
+        if(bestT<=seg+0.05){
+          rk.pos.x+=d.x*bestT;rk.pos.y+=d.y*bestT;rk.pos.z+=d.z*bestT;
+          hit={ent:bestEnt,target:bestTarget};
+        }else{
+          rk.pos.x+=rk.vel.x*dt/steps;rk.pos.y+=rk.vel.y*dt/steps;
+          rk.pos.z+=rk.vel.z*dt/steps;
+          const gh=this.world.groundAt(rk.pos.x,rk.pos.z,rk.pos.y);
+          if(rk.pos.y<=gh+0.03){rk.pos.y=gh+0.03;hit={};}
+        }
+      }
+      rk.mesh.position.set(rk.pos.x,rk.pos.y,rk.pos.z);
+      rk.mesh.lookAt(rk.pos.x+rk.vel.x,rk.pos.y+rk.vel.y,rk.pos.z+rk.vel.z);
+      if(rk.mesh.userData.flame){
+        const f=0.85+Math.random()*0.5;
+        rk.mesh.userData.flame.scale.set(f,f,0.8+Math.random()*0.7);}
+      rk.trailT-=dt;
+      if(rk.trailT<=0&&!hit){rk.trailT=0.018;
+        const dl=Math.hypot(rk.vel.x,rk.vel.y,rk.vel.z)||1;
+        this.fx.rocketTrail(rk.pos,{x:rk.vel.x/dl,y:rk.vel.y/dl,z:rk.vel.z/dl});}
+      if(hit||rk.age>6){
+        if(hit)this.explode({pos:rk.pos,owner:rk.owner,radius:rk.radius,
+          dmg:rk.dmg,directEnt:hit.ent||null,directTarget:hit.target||null,
+          directDmg:(rk.def.dmg||150)*rk.dmgMult});
+        rk.mesh.visible=false;
+        if(this._rocketPool.length<6)this._rocketPool.push(rk.mesh);
+        else this.scene.remove(rk.mesh);
+        this.rockets.splice(i,1);
+      }
+    }
+  },
+  /* v6.72 single-shot invariant: the generic chambered+1 reload
+     maths would seat a second rocket; refund the excess to
+     reserve, force normal reload mode, and hide the FP warhead
+     while the tube is empty (player.js owns the mag writer, so
+     this runs after player.update in Game.update). */
+  _clampLauncher(){
+    const pl=this.player;if(!pl||!pl.weapons)return;
+    const w=pl.weapons.launcher;
+    if(w){
+      if(w.ammo>1){w.reserve+=w.ammo-1;w.ammo=1;this.updateAmmoHud();}
+      if(w.reloadMode&&w.reloadMode!=='normal')w.reloadMode='normal';
+    }
+    if(pl.gunId==='launcher'&&pl.gunMesh&&pl.gunMesh.userData.magGroup){
+      const cw=pl.curWeapon();
+      if(cw&&cw.ammo<=0&&cw.reloadStage<0&&pl.inspectT<0)
+        pl.gunMesh.userData.magGroup.visible=false;
+    }
+  },
   explode(gr){
     const pos=new THREE.Vector3(gr.pos.x,gr.pos.y+0.15,gr.pos.z);
     const groundY=this.world.groundAt(gr.pos.x,gr.pos.z,gr.pos.y+0.5);
@@ -29412,16 +30235,34 @@ Object.assign(TW.Game.prototype,{
     if(pe&&distP<26)this.player.shake=Math.min(1,this.player.shake+(1-distP/26)*1.05);
     if(pe&&distP<20)TW.vibrate(Math.round(90-(distP/20)*55),'boom',150);
     if(pe&&distP<11)TW.Audio.tinnitus(1-distP/11); // ear ring + ducked mix up close
+    const radius=gr.radius||6.2,baseDmg=gr.dmg||115;
+    let playerHit=false,playerKill=false;
     for(const e of this.entities){
       if(!e.alive)continue;
       const d=Math.hypot(e.pos.x-gr.pos.x,(e.pos.y+0.9)-gr.pos.y,e.pos.z-gr.pos.z);
-      if(d>6.2)continue;
-      if(!this.world.los(gr.pos.x,gr.pos.y+0.2,gr.pos.z,e.pos.x,e.pos.y+1.0,e.pos.z))continue;
-      const dmg=115*Math.pow(1-d/6.2,1.2);
+      if(d>radius&&e!==gr.directEnt)continue;
+      if(e!==gr.directEnt&&
+         !this.world.los(gr.pos.x,gr.pos.y+0.2,gr.pos.z,e.pos.x,e.pos.y+1.0,e.pos.z))continue;
+      let dmg=baseDmg*Math.pow(Math.max(0,1-d/radius),1.2);
+      if(e===gr.directEnt)dmg=Math.max(dmg,gr.directDmg||dmg);
+      if(dmg<1)continue;
       const dir=new THREE.Vector3(e.pos.x-gr.pos.x,0.3,e.pos.z-gr.pos.z).normalize();
       this.damage(e,dmg,e.team===gr.owner.team&&e!==gr.owner?null:gr.owner,false,dir,
         {kind:'explosion',power:dmg,blast:d});
+      if(gr.owner.isPlayer&&e.team!==gr.owner.team){
+        playerHit=true;if(e.hp<=0)playerKill=true;}
     }
+    if(gr.directTarget)this.hitRangeTarget(gr.directTarget,
+      new THREE.Vector3(gr.pos.x,gr.pos.y,gr.pos.z),gr.owner);
+    else if(gr.radius){ /* rocket splash also knocks range targets */
+      for(const tg of this.world.targets){
+        if(!tg.alive)continue;
+        const d=Math.hypot(tg.x-gr.pos.x,tg.z-gr.pos.z);
+        if(d<radius)this.hitRangeTarget(tg,
+          new THREE.Vector3(gr.pos.x,gr.pos.y,gr.pos.z),gr.owner);
+      }
+    }
+    if(playerHit&&!gr.directTarget)this.hitmarker(false,playerKill);
     for(const e of this.entities)if(e.bot)e.bot.hear(gr.pos.x,gr.pos.z,1);
   },
   /* ---------------- main update ---------------- */
@@ -29429,7 +30270,9 @@ Object.assign(TW.Game.prototype,{
     this.time+=dt;
     this._updateCampaignCorpses(); /* v6.63 all-chapter expiry */
     const pe=this.player.e;
+    this._clampLauncher();
     this.player.update(dt);
+    this._clampLauncher();
     for(const e of this.entities){
       /* breathing regen (COD style). v6.66: campaign rookie/
          elite enemies do not regenerate; player + friendly AI
@@ -29514,6 +30357,7 @@ Object.assign(TW.Game.prototype,{
     this.world.updateDoors(dt);
     TW.updateMapFires(this,dt);
     this.updateGrenades(dt);
+    this.updateRockets(dt);
     this.updateTargets(dt);
     this.fx.update(dt);
     this.updateAtmosphere(dt);
@@ -54297,19 +55141,6 @@ function buildCh6Scene2(C){
           if(tw.plantT<0)breakTower(tw);
         }
       }
-      /* riflemen advance in echelon with the player */
-      riflemen.forEach((e,i)=>{
-        if(!e.alive)return;
-        const lane=[-8,8,-10.5,10.5,-5.5,5.5][i];
-        let az2=pe.pos.z+4+Math.floor(i/2)*3.5,ay2=0;
-        if(S.phase==='escort'){az2=S.tankZ+6+Math.floor(i/2)*3.5;}
-        else if(S.phase==='bridge'||S.phase==='laser'){
-          az2=Math.max(-128,pe.pos.z+3+Math.floor(i/2)*3);
-          ay2=deckY;}
-        else if(S.phase==='bridgehead'){az2=-58-Math.floor(i/2)*2.5;}
-        else if(S.phase==='hq'){az2=-140-Math.floor(i/2)*2.5;}
-        setAnchor(e,lane,az2,ay2);
-      });
       /* phase triggers */
       if(S.phase==='dock'){
         if(pe.pos.z<50)engageDock();
@@ -55442,6 +56273,101 @@ function ch7SeatRelax(P,t,seat,role,look,seed,yawOff){
   ch7GunBack(P,'hide');
   P._seated=true;P._seatK=1;P._mpSpeed=0;
 }
+/* v6.72 upright root fix (IMG2467-73): cutsceneLife ADDS
+   pelvis.x / pelvis.z / torso.z every frame assuming the
+   authored pose was reset that frame. Civilians/officials/
+   kids authored with bare walkPose (no resetPose) therefore
+   ACCUMULATED side-bend until they folded sideways. Authors
+   now resetPose first (scene 1), and this clamp runs in
+   postPose (after cutsceneLife + limiter) as a hard ceiling
+   so no non-combat person can ever bend/lean past a natural
+   breathing sway, whatever path authored them. */
+function ch7Upright(P){
+  if(!P||!P.torso)return;
+  P.torso.rotation.x=clamp(P.torso.rotation.x,-0.02,0.06);
+  P.torso.rotation.z=clamp(P.torso.rotation.z,-0.05,0.05);
+  if(P.pelvis){
+    P.pelvis.rotation.z=clamp(P.pelvis.rotation.z,-0.04,0.04);
+    P.pelvis.rotation.x=clamp(P.pelvis.rotation.x,-0.03,0.03);
+    P.pelvis.position.x=clamp(P.pelvis.position.x,-0.03,0.03);}
+  if(P.head)P.head.rotation.z=clamp(P.head.rotation.z,-0.04,0.04);
+  if(P.root){P.root.rotation.x=0;P.root.rotation.z=0;}
+}
+/* v6.72 turret split: vehicles.js tank is ONE merged mesh per
+   material (no turret node), nose = -Z, barrel to z-6.18.
+   Partition its triangles in campaign.js: turret band
+   (centroid y>1.52, |x|<1.25, -6.3<z<2.3) moves to a pivot
+   at z-0.2; hull-top kit outside that box (exhaust z2.75,
+   jerry cans |x|1.55, deck grilles y1.43) stays hull. Same
+   geometry/materials, no second tank model. Returns pivot
+   (rotation.y=0 -> barrel forward -Z) or null on fallback. */
+function ch7SplitTurret(group){
+  if(!group)return null;
+  const pivot=new THREE.Group();pivot.position.set(0,0,-0.2);
+  pivot.name='ch7-turret';group.add(pivot);
+  group.updateMatrixWorld(true);
+  const meshes=[];group.traverse(m=>{if(m.isMesh)meshes.push(m);});
+  let moved=0;
+  for(const m of meshes){
+    if(m.parent===pivot)continue;
+    /* beacon / small fittings sitting on the turret roof */
+    const mp=m.position;
+    if(mp&&mp.y>1.9&&Math.abs(mp.x)<1.25&&mp.z>-2.3&&mp.z<2.3&&
+       m.geometry&&m.geometry.attributes.position.count<200){
+      pivot.attach(m);moved++;continue;}
+    let geo=m.geometry;
+    if(!geo||!geo.attributes.position)continue;
+    if(geo.index)geo=geo.toNonIndexed();
+    const pos=geo.attributes.position;
+    /* bake the mesh's local transform (merged body = identity) */
+    m.updateMatrix();
+    const e=m.matrix.elements;
+    const isTurret=(i)=>{
+      let cx=0,cy=0,cz=0;
+      for(let k=0;k<3;k++){const j=(i+k)*3;
+        const x=pos.array[j],y=pos.array[j+1],z=pos.array[j+2];
+        cx+=e[0]*x+e[4]*y+e[8]*z+e[12];
+        cy+=e[1]*x+e[5]*y+e[9]*z+e[13];
+        cz+=e[2]*x+e[6]*y+e[10]*z+e[14];}
+      cx/=3;cy/=3;cz/=3;
+      return cy>1.52&&Math.abs(cx)<1.25&&cz>-6.3&&cz<2.3;};
+    let any=false,all=true;
+    for(let i=0;i<pos.count;i+=3){
+      if(isTurret(i))any=true;else all=false;}
+    if(!any)continue;
+    const keep=[],tur=[];
+    for(let i=0;i<pos.count;i+=3)
+      (isTurret(i)?tur:keep).push(i);
+    const build=(list,dz)=>{
+      if(!list.length)return null;
+      const g2=new THREE.BufferGeometry();
+      for(const name of['position','normal','uv']){
+        const at=geo.attributes[name];if(!at)continue;
+        const sz=at.itemSize,out=new Float32Array(list.length*3*sz);
+        list.forEach((vi,ti)=>{
+          for(let k=0;k<3;k++)for(let c=0;c<sz;c++){
+            let v=at.array[(vi+k)*sz+c];
+            if(name==='position'){
+              const x=pos.array[(vi+k)*3],y=pos.array[(vi+k)*3+1],
+                z=pos.array[(vi+k)*3+2];
+              v=c===0?e[0]*x+e[4]*y+e[8]*z+e[12]:
+                c===1?e[1]*x+e[5]*y+e[9]*z+e[13]:
+                e[2]*x+e[6]*y+e[10]*z+e[14]+dz;}
+            out[(ti*3+k)*sz+c]=v;}});
+        g2.setAttribute(name,new THREE.BufferAttribute(out,sz));}
+      g2.computeBoundingSphere();return g2;};
+    const hullGeo=build(keep,0),turGeo=build(tur,0.2);
+    if(hullGeo){m.geometry=hullGeo;
+      m.position.set(0,0,0);m.rotation.set(0,0,0);
+      m.scale.set(1,1,1);}
+    else if(m.parent)m.parent.remove(m);
+    if(turGeo){const tm=new THREE.Mesh(turGeo,m.material);
+      tm.castShadow=m.castShadow;tm.receiveShadow=m.receiveShadow;
+      tm.userData._noDispose=true;pivot.add(tm);moved++;}
+  }
+  pivot.userData.splitMeshes=moved;
+  return moved?pivot:null;
+}
 function ch7SpeakerAt(t){
   if(t>=16.8&&t<20.6)return'ash';
   if(t>=39.4&&t<50.2)return'ash';
@@ -55653,10 +56579,30 @@ function buildCh7Scene1(C){
      commercial high-rises both sides: pale stone + blue-green
      glass curtain walls, vertical fins, setbacks, crowns,
      spires, podium retail -- a rich business capital. */
-  const dayGlass=[0x4a86a8,0x2e6a94,0x5e9ab4,0x3a8a7c,0x547aa8]
-    .map(col=>new THREE.MeshStandardMaterial({color:col,
-      roughness:0.14,metalness:0.6,emissive:0x2a4552,
-      emissiveIntensity:0.18}));
+  /* v6.71b CRASH FIX (LAU video 4bbe: black/title flicker then
+     page died on iPad): fins+bands as individual meshes made
+     ~2,800 extra meshes in scene 1. Facade detail now rides ONE
+     daylight canvas texture per tint (glass panes + white fins
+     + floor bands drawn in), ~8 meshes per tower. */
+  const dayFacadeTex=canvasTexC(256,512,(x,w,h)=>{
+    x.fillStyle='#7fb2c9';x.fillRect(0,0,w,h);
+    let sd=4242;const R=()=>{sd=(sd*1664525+1013904223)>>>0;
+      return sd/4294967296;};
+    for(let r=0;r<36;r++)for(let c=0;c<8;c++){
+      const v=R();
+      x.fillStyle=v<0.18?'#cfe6f2':v<0.55?'#5e94b4':'#86b8cc';
+      x.fillRect(6+c*32,6+r*14,26,9);}
+    x.fillStyle='rgba(244,241,230,0.95)';
+    for(let c=0;c<=8;c++)x.fillRect(c*32-2,0,4,h);
+    for(let r=0;r<=12;r++)x.fillRect(0,r*42.6-2,w,4);
+  });
+  dayFacadeTex.wrapS=dayFacadeTex.wrapT=THREE.RepeatWrapping;
+  const dayGlass=[0xffffff,0xdcecf4,0xcfe4da,0xe4ecf8,0xd4e2ee]
+    .map(col=>{const t=dayFacadeTex.clone();t.needsUpdate=true;
+      t.repeat.set(2,3);
+      return new THREE.MeshStandardMaterial({map:t,color:col,
+        roughness:0.22,metalness:0.45,emissive:0x1c303c,
+        emissiveIntensity:0.22});});
   const dayStone=[0xe8e2d2,0xd9d2c0,0xcfd6da,0xe2d8c4]
     .map(col=>M(col,{rough:0.6,metal:0.15}));
   const dayTrim=M(0xf4f1e6,{rough:0.45,metal:0.35});
@@ -55667,17 +56613,13 @@ function buildCh7Scene1(C){
     const type=seed%4;
     box(tg,w+7,5.5,d+7,0,2.75,0,stone).castShadow=false; /* podium */
     box(tg,w+7.6,0.7,d+7.6,0,5.8,0,dayTrim).castShadow=false;
-    for(let i=0;i<5;i++)
-      box(tg,(w+7)*0.86,3.4,0.18,0,2.4,-(d+7)/2-0.05,glass)
-        .castShadow=false;
+    box(tg,(w+7)*0.86,3.4,0.18,0,2.4,-(d+7)/2-0.05,glass)
+      .castShadow=false;
     if(type===2){ /* curved glass drum */
       const drum=new THREE.Mesh(
         new THREE.CylinderGeometry(w*0.44,w*0.52,h,22,1),glass);
       drum.scale.z=d/w;drum.position.y=5.5+h/2;tg.add(drum);
       drum.castShadow=false;
-      for(let i=0;i<12;i++){const a=i/12*Math.PI*2;
-        box(tg,0.35,h,0.35,Math.cos(a)*w*0.485,5.5+h/2,
-          Math.sin(a)*d*0.485,dayTrim).castShadow=false;}
       cyl(tg,w*0.30,w*0.38,4,0,5.5+h+2,0,stone,18).castShadow=false;
     }else{
       const tiers=type===3?[[1,0.55,0],[0.78,0.30,0.55],[0.54,0.15,0.85]]
@@ -55686,16 +56628,6 @@ function buildCh7Scene1(C){
       for(const[ws,hs,y0]of tiers){
         const tw=w*ws,td=d*ws,th=h*hs,cy=5.5+h*y0+th/2;
         box(tg,tw,th,td,0,cy,0,glass).castShadow=false;
-        /* vertical design fins + floor bands, daylight lines */
-        const nf=Math.max(4,Math.round(tw/3.2));
-        for(let i=0;i<=nf;i++){
-          const fx=-tw/2+tw*i/nf;
-          box(tg,0.32,th,0.32,fx,cy,td/2+0.10,dayTrim).castShadow=false;
-          box(tg,0.32,th,0.32,fx,cy,-td/2-0.10,dayTrim).castShadow=false;}
-        const nb=Math.max(3,Math.round(th/9));
-        for(let i=1;i<nb;i++)
-          box(tg,tw+0.35,0.38,td+0.35,0,5.5+h*y0+th*i/nb,0,stone)
-            .castShadow=false;
         box(tg,tw+0.8,0.8,td+0.8,0,5.5+h*y0+th+0.3,0,dayTrim)
           .castShadow=false;
       }
@@ -55722,7 +56654,8 @@ function buildCh7Scene1(C){
     [88,0,26,26,140],[86,-44,24,24,110],[90,-94,26,26,128],
     [-38,84,18,18,58],[40,86,18,18,64],[-40,-118,22,22,88],
     [42,-120,22,22,94]];
-  skyline.forEach((b,i)=>dayTower(b[0],b[1],b[2],b[3],b[4],i+3));
+  const skylineGroups=skyline.map((b,i)=>
+    dayTower(b[0],b[1],b[2],b[3],b[4],i+3));
   /* cafe terrace east */
   const cafe=new THREE.Group();cafe.position.set(21.5,0,8);g.add(cafe);
   box(cafe,11,6.5,30,4.5,3.25,0,M(0xf6ead8,{rough:0.7}));
@@ -55832,7 +56765,7 @@ function buildCh7Scene1(C){
       [0xe8bc94,0xc89068,0xf0c8a0][i%3],
       [0x2c2018,0x6a4a28,0x14100c][i%3]);
     g.add(P.root);
-    if(i%2)box(P.root,0.30,0.07,0.30,0,1.72,0,
+    if(i%2)box(P.head,0.30,0.07,0.30,0,0.17,0,
       M(civCols[(i+4)%8][0],{rough:0.85})).castShadow=false;
     box(P.root,0.26,0.34,0.12,0.30,0.95,-0.05,
       M(civCols[(i+1)%8][0],{rough:0.9})); /* casual shoulder bag */
@@ -55918,7 +56851,7 @@ function buildCh7Scene1(C){
     P.root.position.set(-29+(i%4)*2.6,0,-8+Math.floor(i/4)*3.4);
     P.root.rotation.y=Math.PI+((i*7)%5-2)*0.12;
     g.add(P.root);
-    box(P.root,0.30,0.07,0.30,0,1.72,0,
+    box(P.head,0.30,0.07,0.30,0,0.17,0,
       M(civCols[(i+2)%8][0],{rough:0.85})).castShadow=false; /* casual cap */
     festCrowd.push({P:P,seed:i*1.9});}
   /* kids park west: slide, swings, ball, bubbles */
@@ -56003,23 +56936,71 @@ function buildCh7Scene1(C){
   box(driveBox,0.10,0.03,0.08,0.08,0.05,0,
     M(0x00ff66,{emissive:0x00aa44,ei:1.6,rough:0.4}))
     .castShadow=false;
-  /* ---------- war room (offset x 110) ---------- */
+  /* ---------- war room / government meeting room (x 110) --
+     v6.72 (IMG2467-73): real double door in the south wall
+     (heroes walk IN through it), one huge conference table,
+     chairman seated at the head, tidy government dressing
+     (flags, emblem, aligned chairs, name plates, documents,
+     water glasses, microphones), dark COLD light only. */
   const wr=new THREE.Group();wr.position.set(110,0,0);g.add(wr);
-  const wrWall=M(0x161d24,{rough:0.8,metal:0.2});
-  box(wr,30,0.3,24,0,-0.15,0,texMat('concrete',0x2c343c,8,6));
+  const wrWall=M(0x0c131b,{rough:0.85,metal:0.15});
+  const wrPanel=M(0x121c26,{rough:0.72,metal:0.22});
+  const wrTrim=M(0x8a97a4,{rough:0.35,metal:0.8});
+  box(wr,30,0.3,24,0,-0.15,0,texMat('concrete',0x151d25,8,6));
   box(wr,30,7,0.5,0,3.5,-12,wrWall);
   box(wr,0.5,7,24,-15,3.5,0,wrWall);
   box(wr,0.5,7,24,15,3.5,0,wrWall);
-  box(wr,30,7,0.5,0,3.5,12,wrWall); /* south wall: no open sky */
-  box(wr,3.4,4.6,0.3,0,2.3,11.7,M(0x0e141a,{rough:0.6,metal:0.5}));
-  box(wr,30,0.4,24,0,7.1,0,M(0x10161d,{rough:0.9}));
-  const wrLight=new THREE.PointLight(0x9ac8e8,0.4,26);
-  wrLight.position.set(0,6.2,2);wr.add(wrLight);
-  const wrLight2=new THREE.PointLight(0x39d8ff,0.5,16);
-  wrLight2.position.set(0,3.2,-4);wr.add(wrLight2);
-  for(let i=0;i<4;i++)
-    box(wr,5.6,0.10,1.1,-9+i*6,6.85,0,
-      M(0x8aa8bc,{emissive:0x5a7a96,ei:0.55,rough:0.4}))
+  /* south wall with a real 3.8 x 3.5 m doorway at centre */
+  box(wr,13.1,7,0.5,-8.45,3.5,12,wrWall);
+  box(wr,13.1,7,0.5,8.45,3.5,12,wrWall);
+  box(wr,3.8,3.5,0.5,0,5.25,12,wrWall);      /* lintel */
+  box(wr,4.3,0.22,0.66,0,3.58,12,wrTrim);
+  for(const sx of[-1,1])box(wr,0.22,3.6,0.66,sx*1.98,1.8,12,wrTrim);
+  /* tidy wall panelling + skirting, all aligned */
+  for(const sx of[-1,1])for(let i=0;i<4;i++)
+    box(wr,0.08,4.6,4.4,sx*14.72,2.9,-8.4+i*5.6,wrPanel);
+  for(let i=0;i<5;i++)
+    box(wr,4.6,4.6,0.08,-11.2+i*5.6,2.9,11.72,wrPanel);
+  box(wr,30,0.28,0.1,0,0.14,11.7,wrTrim);
+  box(wr,30,0.28,0.1,0,0.14,-11.7,wrTrim);
+  /* double doors on hinges, open inward as the four enter */
+  const wrDoors=[];
+  for(const sx of[-1,1]){
+    const pivot=new THREE.Group();
+    pivot.position.set(sx*1.9,0,12);wr.add(pivot);
+    const leafM=M(0x24313d,{rough:0.45,metal:0.55});
+    box(pivot,1.86,3.46,0.12,-sx*0.93,1.73,0,leafM);
+    box(pivot,1.5,1.15,0.05,-sx*0.93,2.55,-0.08,wrPanel);
+    box(pivot,1.5,1.5,0.05,-sx*0.93,0.95,-0.08,wrPanel);
+    const win=box(pivot,0.5,0.85,0.05,-sx*0.93,2.62,0.02,
+      M(0x9fc8de,{rough:0.1,metal:0.5,transparent:true,
+        opacity:0.4}));
+    win.castShadow=false;
+    box(pivot,0.05,0.85,0.06,-sx*0.22,1.55,-0.14,wrTrim);
+    wrDoors.push({pivot:pivot,sx:sx});}
+  textPlane(wr,'最高指揮會議室 SUPREME COMMAND',9,1.0,0,4.35,11.68,
+    {bg:'#101a24',fg:'#cfe2f2',border:'#5a7a96',fontSize:76,
+     ry:Math.PI});
+  /* dim vestibule outside the door so entry is not from void */
+  box(wr,10,0.24,7,0,-0.12,15.8,texMat('concrete',0x1e262e,4,3));
+  box(wr,10,5.5,0.5,0,2.75,19.2,wrWall);
+  for(const sx of[-1,1])box(wr,0.5,5.5,7,sx*5,2.75,15.8,wrWall);
+  box(wr,10,0.35,7,0,5.6,15.8,M(0x10161d,{rough:0.9}));
+  box(wr,3.6,0.08,0.7,0,5.35,15.8,
+    M(0xbcd6ea,{emissive:0x7ea6c4,ei:0.9,rough:0.4}))
+    .castShadow=false;
+  box(wr,30,0.4,24,0,7.1,0,M(0x0e141b,{rough:0.9}));
+  /* dark cold light: blue-white ceiling panels + cold points,
+     no warm fill inside the meeting room */
+  const wrLight=new THREE.PointLight(0xbfd9ee,0.5,30);
+  wrLight.position.set(0,6.3,3);wr.add(wrLight);
+  const wrLight2=new THREE.PointLight(0x8fc0e4,0.42,24);
+  wrLight2.position.set(0,5.6,-6);wr.add(wrLight2);
+  const wrLight3=new THREE.PointLight(0xa8cce8,0.26,18);
+  wrLight3.position.set(0,4.6,10);wr.add(wrLight3);
+  for(let i=0;i<4;i++)for(const cz of[-5.5,3.5])
+    box(wr,5.2,0.10,1.15,-9+i*6,6.85,cz,
+      M(0xa9c6dc,{emissive:0x6f9cc0,ei:0.8,rough:0.35}))
       .castShadow=false;
   const screenM=M(0x020a06,{emissive:0x04200f,ei:0.35,rough:0.3});
   for(let i=0;i<3;i++){
@@ -56033,11 +57014,70 @@ function buildCh7Scene1(C){
   }
   textPlane(wr,'鐵鏽城作戰圖 RUST CITY OPS',11,1.2,0,6.35,-11.6,
     {bg:'#0a1410',fg:'#39ff88',border:'#1e7a3c',fontSize:84});
-  /* holo sand table */
+  /* HUGE conference table 13 x 6.8 m, chairman at north head.
+     Table centre z-1: north edge -4.4 (chairman chair z-5.6),
+     south edge 2.4 (heroes stand z4.2+), sides x+-6.5. */
   const table=new THREE.Group();table.position.set(0,0,-1);wr.add(table);
-  box(table,8.4,0.9,5.0,0,0.45,0,M(0x2c3842,{metal:0.7,rough:0.4}));
-  box(table,8.8,0.16,5.4,0,0.98,0,M(0x1c242c,{metal:0.8,rough:0.35}));
-  const holo=new THREE.Group();holo.position.set(0,1.06,-1);
+  const tableM=M(0x1e2a34,{metal:0.55,rough:0.32});
+  const tableTopM=M(0x2a3946,{metal:0.65,rough:0.22});
+  box(table,12.2,0.72,6.0,0,0.36,0,tableM);
+  box(table,13,0.18,6.8,0,0.82,0,tableTopM);
+  box(table,13.15,0.07,6.95,0,0.70,0,wrTrim);
+  box(table,10.6,0.05,4.9,0,0.93,0,
+    M(0x16222c,{metal:0.4,rough:0.3})).castShadow=false;
+  /* aligned chairs: chairman (tall) + 4 south + 3+3 sides */
+  const chairM=M(0x1a242e,{rough:0.75,metal:0.2});
+  const chairSeatM=M(0x24313e,{rough:0.85});
+  function wrChair(x,z,ry,tall){
+    const cg=new THREE.Group();cg.position.set(x,0,z);
+    cg.rotation.y=ry;wr.add(cg);
+    box(cg,0.72,0.14,0.68,0,0.63,0,chairSeatM);
+    box(cg,0.72,tall?1.5:1.05,0.13,0,tall?1.42:1.18,-0.36,chairM);
+    box(cg,0.5,0.16,0.08,0,tall?2.05:1.62,-0.38,wrTrim);
+    for(const sx of[-1,1]){
+      box(cg,0.09,0.62,0.09,sx*0.30,0.31,0.26,wrTrim);
+      box(cg,0.09,0.62,0.09,sx*0.30,0.31,-0.26,wrTrim);
+      box(cg,0.09,0.07,0.6,sx*0.38,0.92,0,chairM);}
+    return cg;}
+  wrChair(0,-5.6,0,true);                 /* 主席 chairman */
+  for(let i=0;i<4;i++)wrChair(-4.5+i*3,3.35,Math.PI,false);
+  for(let i=0;i<3;i++){
+    wrChair(-7.55,-3.6+i*2.8,Math.PI/2,false);
+    wrChair(7.55,-3.6+i*2.8,-Math.PI/2,false);}
+  /* tidy place settings: documents, name plate, glass, mic */
+  const paperM=M(0xe8ecf0,{rough:0.9});
+  const glassM2=new THREE.MeshStandardMaterial({color:0xbfe0f2,
+    roughness:0.08,metalness:0.2,transparent:true,opacity:0.45});
+  const settings=[[0,-3.75,0],[-4.5,1.75,Math.PI],[-1.5,1.75,Math.PI],
+    [1.5,1.75,Math.PI],[4.5,1.75,Math.PI],[-5.85,-3.6,Math.PI/2],
+    [-5.85,-0.8,Math.PI/2],[-5.85,2.0,Math.PI/2],[5.85,-3.6,-Math.PI/2],
+    [5.85,-0.8,-Math.PI/2],[5.85,2.0,-Math.PI/2]];
+  for(const st of settings){
+    const sg2=new THREE.Group();sg2.position.set(st[0],0.92,st[1]);
+    sg2.rotation.y=st[2];wr.add(sg2);
+    box(sg2,0.44,0.025,0.32,0,0.02,0,paperM).castShadow=false;
+    box(sg2,0.40,0.02,0.28,0.02,0.045,0.01,paperM).castShadow=false;
+    box(sg2,0.52,0.13,0.04,0,0.08,-0.34,wrTrim).castShadow=false;
+    cyl(sg2,0.045,0.038,0.13,0.36,0.07,-0.18,glassM2,10)
+      .castShadow=false;
+    const mic=cyl(sg2,0.012,0.012,0.42,-0.34,0.16,-0.2,wrTrim,6);
+    mic.rotation.x=0.7;mic.castShadow=false;
+    sph(sg2,0.035,-0.34,0.34,-0.34,chairM).castShadow=false;}
+  /* national flags + emblem behind the chairman */
+  const wrFlagM=M(0x102c5e,{rough:0.9});
+  for(const sx of[-1,1]){
+    cyl(wr,0.04,0.05,4.6,sx*5.4,2.3,-10.9,wrTrim,8);
+    box(wr,1.55,1.05,0.05,sx*5.4+0.8,3.95,-10.9,wrFlagM)
+      .castShadow=false;
+    const emb3=cyl(wr,0.30,0.30,0.07,sx*5.4+0.8,3.95,-10.86,
+      flagWhite,18);
+    emb3.rotation.x=Math.PI/2;emb3.castShadow=false;}
+  const emblem=cyl(wr,0.85,0.85,0.1,0,5.9,-11.68,
+    M(0xc9a227,{metal:0.9,rough:0.3}),28);
+  emblem.rotation.x=Math.PI/2;emblem.castShadow=false;
+  const emblemIn=cyl(wr,0.58,0.58,0.12,0,5.9,-11.66,wrFlagM,24);
+  emblemIn.rotation.x=Math.PI/2;emblemIn.castShadow=false;
+  const holo=new THREE.Group();holo.position.set(0,0.96,-1);
   wr.add(holo);holo.visible=false;
   const holoM=new THREE.MeshBasicMaterial({color:0x39d8ff,
     transparent:true,opacity:0.10,depthWrite:false,
@@ -56190,6 +57230,10 @@ function buildCh7Scene1(C){
     P.root.position.set(160+sx*5.6,0.1,26-Math.floor(i/2)*10+0.9);
     P.root.rotation.y=sx>0?-Math.PI/2:Math.PI/2;
     g.add(P.root);officials.push({P:P,seated:true,seed:i*2.4});}
+  for(const P of[...civs.map(c=>c.P),...performers.map(c=>c.P),
+      ...festCrowd.map(c=>c.P),...kids.map(c=>c.P),
+      ...officials.map(c=>c.P)])
+    P.root.traverse(m=>{if(m.isMesh)m.castShadow=false;});
   const flags={chapter:7,scene:1,tower:'蒼穹紀念塔 320m',
     convoy:3,civilians:civs.length,holo:false,
     speakers:['ash','anvil','sparrow','grix','chief']};
@@ -56225,38 +57269,72 @@ function buildCh7Scene1(C){
   }
   /* v6.70 longer-feeling ride: gentle S-curve through the
      festival avenue (turning, not a straight rail) */
-  function convoyPose(t){
-    const k=seg(t,13,52);
-    const cx=1.6+Math.sin(k*Math.PI*2)*1.6*(t>13&&t<52?1:0);
-    const cz=convoyZ(t);
-    const ahead=convoyZ(Math.min(t+0.4,52)),behind=convoyZ(Math.max(t-0.4,13));
-    const kx=seg(Math.min(t+0.4,52),13,52),kb=seg(Math.max(t-0.4,13),13,52);
-    const vx=(Math.sin(kx*Math.PI*2)-Math.sin(kb*Math.PI*2))*1.6;
-    const vz=ahead-behind;
-    const yaw=(t>13&&t<52&&vz!==0)?Math.atan2(-vx,-vz):0;
-    return{x:cx,z:cz,yaw:yaw};
+  /* v6.72 convoy separation is SPATIAL (11 m centre-to-centre,
+     car length 5.42 -> 5.6 m clear gap at all times). The old
+     +-3.2 s time offset collapsed to zero gap at the eased
+     start/stop, so the police cars drove INTO the hero SUV. */
+  function convoyPoseAtZ(cz){
+    const k=clamp((70-cz)/128,0,1);
+    const cx=1.6+Math.sin(k*Math.PI*2)*1.6;
+    const dxdz=Math.cos(k*Math.PI*2)*Math.PI*2*1.6/(-128);
+    /* nose -Z: yaw from path tangent (dx,dz=-1) */
+    return{x:cx,z:cz,yaw:Math.atan2(dxdz,1)};
   }
+  function convoyPose(t){return convoyPoseAtZ(convoyZ(t));}
   return{
     group:g,duration:117,cues:cues,events:events,
     particles:partsFx,actors:actors,flags:flags,
     extraPersons:extraPersons,
     shotCfg:{wide:[[0,76]],wideWho:['broadcast','tech'],
       distScale:1.05},
+    postPose(){
+      for(const P of[ash,anvil,sparrow,grix,chief,tech,
+          ...officers,...civs.map(c=>c.P),
+          ...performers.map(c=>c.P),...festCrowd.map(c=>c.P),
+          ...kids.map(c=>c.P),...officials.map(o=>o.P)])
+        if(P.root.visible!==false)ch7Upright(P);
+    },
     debugState(){return{chapter:7,scene:1,
       convoyZ:+convoyZ(C.t).toFixed(1),holo:flags.holo,fp:!!flags.fp,speaker:flags.speaker||null,
       tower:flags.tower,civilians:civs.length,
+      convoyGap:flags.convoyGap||null,wrDoor:flags.wrDoor||0,
       elevY:+elevCab.position.y.toFixed(2)};},
     update(t,dt){
       holo.visible=t>=79.5;flags.holo=holo.visible;
+      /* v6.71b perf/crash gate: only the set on camera renders.
+         Corridor+officials (~2,900 meshes) and war room were
+         drawing through the whole capital ride on iPad. */
+      nc.visible=t>=57&&t<78;
+      wr.visible=t>=74;
+      game.renderer.toneMappingExposure=t>=76?0.86:1.06;
+      for(const o of officials)o.P.root.visible=t>=57&&t<78;
+      chief.root.visible=t>=74;
+      for(const o of officers)o.root.visible=t>=74;
+      const capVisible=t<59;
+      const nearZ=(P,r)=>capVisible&&
+        Math.abs(P.root.position.z-convoyZ(t))<(r||62);
+      for(const c of civs)c.P.root.visible=nearZ(c.P);
+      for(const pf of performers)pf.P.root.visible=nearZ(pf.P,70);
+      for(const fc of festCrowd)fc.P.root.visible=nearZ(fc.P,70);
+      for(const kd of kids)kd.P.root.visible=nearZ(kd.P,70);
+      for(const pc of passCars)if(pc.grp)pc.grp.visible=capVisible;
+      fest.visible=capVisible;park.visible=capVisible;
+      /* east skyline towers (x84-90) overlap the war room at
+         x110: hide the whole skyline once off the avenue */
+      for(const tg of skylineGroups)tg.visible=capVisible;
+      tower.visible=capVisible;
+      mall.visible=capVisible;mall2.visible=capVisible;
+      cafe.visible=capVisible;cafe2.visible=capVisible;
       const cz=convoyZ(t);
       const cp=convoyPose(t),cx=cp.x,cyaw=cp.yaw;
       const speed=t>13&&t<52?Math.abs(convoyZ(t+0.1)-cz)/0.1:0;
       suv.group.position.set(cx,0,cz);suv.group.rotation.y=cyaw;
-      const lp=convoyPose(Math.min(t+3.2,52)),tp=convoyPose(Math.max(t-3.2,13));
-      lead.group.position.set(t<13?1.6:lp.x,0,t<13?cz-10.5:lp.z);
-      lead.group.rotation.y=t<13?0:lp.yaw;
-      tail.group.position.set(t<13?1.6:tp.x,0,t<13?cz+10.5:tp.z);
-      tail.group.rotation.y=t<13?0:tp.yaw;
+      const lp=convoyPoseAtZ(cz-11),tp=convoyPoseAtZ(cz+11);
+      lead.group.position.set(lp.x,0,lp.z);
+      lead.group.rotation.y=lp.yaw;
+      tail.group.position.set(tp.x,0,tp.z);
+      tail.group.rotation.y=tp.yaw;
+      flags.convoyGap=11;
       driveBox.visible=!(t>=13&&t<52); /* no lap box in FP ride */
       for(const v of[suv,lead,tail])
         for(const w of v.wheels)w.rotation.x-=speed*dt/0.40;
@@ -56288,15 +57366,23 @@ function buildCh7Scene1(C){
           zz=((zz+98)%span+span)%span-98;
           c.P.root.position.set(c.x,0,zz);
           c.P.root.rotation.y=c.dir>0?0:Math.PI;
+          resetPose(c.P); /* v6.72: no cutsceneLife accumulation */
           walkPose(c.P,t*4.4+c.seed,0.62,0.5);c.P.torso.rotation.x=0.01;c.P.head.rotation.x=-0.02;
         }
       }
       for(const pc of passCars){
+        /* v6.72 building clearance: lane |x|=5.3 (car edge 6.22
+           < road edge 6.5, nearest facades: cafe terrace
+           x14.05, mall canopy x-18, skyline podiums |x|>=25.5)
+           and z is clamped to the open avenue -72..100 so no
+           car ever drives through the HQ block (front z-86)
+           or any building side edge. Wrap span = that range. */
         let zz=pc.z0+pc.dir*t*pc.speed;
-        zz=((zz+110)%230+230)%230-110;
+        zz=((zz+72)%172+172)%172-72;
         if(t<14&&zz>52)zz-=86; /* clear of boarding heroes */
         if(pc.x<0&&zz>36&&zz<64)zz-=34; /* clear of kids park */
         if(Math.abs(zz-cz)<15)zz=cz+(zz<cz?-15:15);
+        zz=clamp(zz,-72,100);
         if(pc.grp)pc.grp.position.set(pc.x,0,zz);
       }
       /* festival life: performers dance, crowd claps, kids play */
@@ -56323,6 +57409,7 @@ function buildCh7Scene1(C){
         kd.P.root.position.set(kd.cx+Math.cos(a)*kd.r,0,
           kd.cz+Math.sin(a)*kd.r);
         kd.P.root.rotation.y=Math.atan2(-Math.sin(a),Math.cos(a))+Math.PI/2;
+        resetPose(kd.P);
         walkPose(kd.P,t*7+kd.seed,0.85,0.8);
         kd.P.torso.rotation.x=0.01;
         kd.P.armL.sh.rotation.x=-1.6+Math.sin(t*5+kd.seed)*0.6;}
@@ -56347,6 +57434,7 @@ function buildCh7Scene1(C){
           zz=((zz+14)%span+span)%span-14;
           o.P.root.position.set(160+o.lane,0,zz);
           o.P.root.rotation.y=o.dir>0?0:Math.PI;
+          resetPose(o.P); /* v6.72 officials stay upright */
           walkPose(o.P,t*4.8+o.seed,0.5,0.4);o.P.torso.rotation.x=0.02;o.P.head.rotation.x=-0.04;
           o.P.armL.sh.rotation.x=-0.55;
           o.P.armL.el.rotation.x=-1.05; /* clutching papers */
@@ -56379,7 +57467,7 @@ function buildCh7Scene1(C){
             [3.9+i*0.4,74.5-i*1.6],0.5,7.6,Math.PI,
             {seed:i*1.7+1,lookAt:[1.6,70],gun:'back'});});
         tech.root.position.set(7.8,0,76);
-        tech.root.rotation.y=2.6;idlePose(tech,t,3.1);
+        tech.root.rotation.y=2.6;resetPose(tech);idlePose(tech,t,3.1);
         driveBox.position.set(7.3,1.05,75.6);
       }else if(t<13){
         heroDefs.forEach((hd,i)=>{
@@ -56404,7 +57492,7 @@ function buildCh7Scene1(C){
         });
         tech.root.position.set(lerp(7.8,8.6,seg(t,8,12)),0,
           lerp(76,78,seg(t,8,12)));
-        tech.root.rotation.y=2.2;
+        tech.root.rotation.y=2.2;resetPose(tech);
         walkPose(tech,t*4.2,0.55*(1-seg(t,11,12)),0.45);
         driveBox.position.set(1.6+0.45,1.0,cz-0.1);
       }else if(t<52){
@@ -56412,7 +57500,7 @@ function buildCh7Scene1(C){
           seatOf(hd[0],hd[1],hd[2],heroNames[i],i*1.7+2));
         driveBox.position.set(1.6+0.45,1.0,cz-0.1);
         tech.root.position.set(8.6,0,78);
-        tech.root.rotation.y=2.2;idlePose(tech,t,3.1);
+        tech.root.rotation.y=2.2;resetPose(tech);idlePose(tech,t,3.1);
       }else if(t<59){
         heroDefs.forEach((hd,i)=>{
           const P=hd[0],seat=hd[1],sw=seatWorld(seat);
@@ -56441,28 +57529,42 @@ function buildCh7Scene1(C){
           ash.root.position.z);
       }else{
         elevCab.position.y=22.6;
-        const spots={ash:[110-2.6,3.4],anvil:[110-4.6,4.4],
-          sparrow:[110-0.6,4.6],grix:[110+1.6,4.2]};
-        const look={ash:[110+3.2,-3.4],anvil:[110+3.2,-3.4],
-          sparrow:[110+3.2,-3.4],grix:[110-3.4,-0.3]};
+        /* v6.72: four enter THROUGH the south double door
+           (vestibule z15.8 -> doorway z12 -> south side of the
+           huge table), doors swing open then close behind. */
+        const doorK=seg(t,76.1,77.1)*(1-seg(t,80.2,81.2));
+        for(const d of wrDoors)
+          d.pivot.rotation.y=-d.sx*doorK*1.85; /* swing inward */
+        flags.wrDoor=+doorK.toFixed(2);
+        const spots={ash:[110-1.5,4.35],anvil:[110-4.5,4.35],
+          sparrow:[110+1.5,4.35],grix:[110+4.5,4.35]};
+        const entry={ash:[110-0.37,15.2],anvil:[110-1.1,16.0],
+          sparrow:[110+0.37,15.2],grix:[110+1.1,16.0]};
+        const lane={ash:[110-0.37,10.9],anvil:[110-1.1,10.9],
+          sparrow:[110+0.37,10.9],grix:[110+1.1,10.9]};
         for(const k in spots){
           const P=heroes[k];
-          const walkIn=t<79;
-          ch7RelaxDrive(P,t,
-            walkIn?[spots[k][0],spots[k][1]+7]:spots[k],
-            spots[k],76,79,Math.PI,
-            {seed:k.length*1.3,lookAt:look[k],gun:'hide'});}
-        driveBox.position.set(110-2.2,1.18,2.2);
-        ch7RelaxDrive(chief,t,[110+3.2,-3.6],[110+3.2,-3.6],
-          0,1,0.5,{seed:4.2,gun:'hide',lookAt:[110-2.6,3.4]});
-        tech.root.position.set(110+5.6,0,1.8);
-        tech.root.rotation.y=-1.2;idlePose(tech,t,3.1);
+          /* waypoint through the doorway: a straight line to
+             the outer spots would clip the door frame/wall */
+          if(t<77.8)
+            ch7RelaxDrive(P,t,entry[k],lane[k],76,77.8,Math.PI,
+              {seed:k.length*1.3,lookAt:[110,-5.6],gun:'hide'});
+          else
+            ch7RelaxDrive(P,t,lane[k],spots[k],77.8,79.9,Math.PI,
+              {seed:k.length*1.3,lookAt:[110,-5.6],gun:'hide'});}
+        driveBox.position.set(110-1.5,1.02,1.55);
+        /* chairman seated at the head, facing the four */
+        ch7SeatRelax(chief,t,[110,-5.6],'front',[110,4.35],4.2,
+          Math.PI);
+        tech.root.position.set(116.6,0,1.8);
+        tech.root.rotation.y=-1.2;resetPose(tech);idlePose(tech,t,3.1);
         tech.armR.sh.rotation.x=-0.7+Math.sin(t*2.2)*0.12;
         tech.armR.el.rotation.x=-0.5;
         officers.forEach((o,i)=>{
-          ch7RelaxDrive(o,t,[110+5.8-i*1.8,-4.6],
-            [110+5.8-i*1.8,-4.6],0,1,0.25,
-            {seed:i*2.1+3,gun:'hide',lookAt:[110-2,3]});});
+          const ox=[104.2,115.8,112.6][i],oz=[-5.4,-5.4,-7.6][i];
+          ch7RelaxDrive(o,t,[ox,oz],[ox,oz],0,1,
+            i===0?0.5:-0.5,
+            {seed:i*2.1+3,gun:'hide',lookAt:[110,4]});});
         if(holo.visible){
           holo.rotation.y=Math.sin(t*0.22)*0.05;
           const pulse=1+Math.sin(t*3.2)*0.16;
@@ -56471,13 +57573,14 @@ function buildCh7Scene1(C){
         }
       }
       if(t<76){
-        ch7RelaxDrive(chief,t,[110+3.2,-3.6],[110+3.2,-3.6],
-          0,1,0.5,{seed:4.2,gun:'hide'});
-        if(t>=59){tech.root.position.set(110+5.6,0,1.8);
-          tech.root.rotation.y=-1.2;idlePose(tech,t,3.1);}
+        for(const d of wrDoors)d.pivot.rotation.y=0;
+        ch7SeatRelax(chief,t,[110,-5.6],'front',[110,4.35],4.2,
+          Math.PI);
+        if(t>=59){tech.root.position.set(116.6,0,1.8);
+          tech.root.rotation.y=-1.2;resetPose(tech);idlePose(tech,t,3.1);}
         officers.forEach((o,i)=>{
-          ch7RelaxDrive(o,t,[110+5.8-i*1.8,-4.6],
-            [110+5.8-i*1.8,-4.6],0,1,0.25,
+          const ox=[104.2,115.8,112.6][i],oz=[-5.4,-5.4,-7.6][i];
+          ch7RelaxDrive(o,t,[ox,oz],[ox,oz],0,1,i===0?0.5:-0.5,
             {seed:i*2.1+3,gun:'hide'});});
       }
       /* camera: one continuous move. TP while boarding, dolly
@@ -56491,11 +57594,11 @@ function buildCh7Scene1(C){
       flags.speaker=speaker;
       const fpLook=tt=>{
         const keys=[
-          [13.4,[-46,26,-150]],[16.8,[-16,1.2,50]],
+          [13.4,[-64,20,-185]],[16.8,[-16,1.2,50]],
           [20.6,[21,3.5,8]],[21.7,[headOf.anvil[0],1.47,headOf.anvil[1]]],
           [30.9,[headOf.sparrow[0],1.47,headOf.sparrow[1]]],
           [35.7,[headOf.grix[0],1.47,headOf.grix[1]]],
-          [39.4,[-24,3.2,-14]],[45.5,[-64,42,-185]],
+          [39.4,[-24,3.2,-14]],[42.5,[-64,18,-185]],
           [50.4,[1.6,1.7,cz-40]]];
         let cur=keys[0][1];
         for(let i=1;i<keys.length;i++){
@@ -56546,10 +57649,11 @@ function buildCh7Scene1(C){
         void hz;
       }else{
         camTrack(cam,[
-          {t:76,p:[110-8.5,3.4,9.5],l:[110+1,1.5,-2]},
-          {t:84,p:[110-6.5,2.8,7.5],l:[110+2,1.4,-2.5]},
-          {t:100,p:[110+7.5,3.0,8.5],l:[110-2,1.5,1]},
-          {t:117,p:[110-7,3.6,10.5],l:[110,1.4,-1]}],t);
+          {t:76,p:[110+8.6,3.6,4.2],l:[109.5,1.3,10.5]},
+          {t:79.5,p:[110+9.2,3.2,7.5],l:[110,1.4,2]},
+          {t:84,p:[110-8.6,3.0,7.8],l:[110+1,1.3,-3]},
+          {t:100,p:[110+8.8,3.1,8.6],l:[110-1,1.4,-2]},
+          {t:117,p:[110-7.5,3.7,10.6],l:[110,1.4,-2.5]}],t);
       }
       C.setFade(t<0.9?1-seg(t,0,0.9):
         t>58.4&&t<59?seg(t,58.4,59):
@@ -56941,10 +58045,13 @@ function buildCh7Scene3(C){
   }
   /* yard cover: containers, crates, barrels, wreck cars */
   const contCols=[0x5a3a28,0x2e4a48,0x4a4a3a,0x5e2e24,0x33424e];
-  const contSpots=[[-9,96,0],[9,98,0],[-11,84,0],[11,82,1],
-    [-8,72,0],[8,70,0],[-12,108,0],[12,110,0],
-    [-10,44,0],[10,46,0],[-11,28,0],[11,30,1],
-    [-10,-2,0],[10,-8,0],[-11,-24,0],[11,-28,0],
+  /* v6.72 |x|<=10.5: container half-width 3.1 -> edge 13.6,
+     clear of every factory side wall (face |x|=14). The old
+     +-11/+-12 spots sank 0.1-1.1 m into the buildings. */
+  const contSpots=[[-9,96,0],[9,98,0],[-10.5,84,0],[10.5,82,1],
+    [-8,72,0],[8,70,0],[-10.5,108,0],[10.5,110,0],
+    [-10,44,0],[10,46,0],[-10.5,28,0],[10.5,30,1],
+    [-10,-2,0],[10,-8,0],[-10.5,-24,0],[10.5,-28,0],
     [-10,-44,0],[10,-50,0]];
   contSpots.forEach((cs,i)=>{
     const y=cs[2]?3.95:1.35;
@@ -56961,8 +58068,8 @@ function buildCh7Scene3(C){
     solid(0.95,0.95,0.95,cx+1.0,0.48,cz+0.7,
       texMat('wood',0x59452e,1,1),{surface:true});
   }
-  for(const[bx,bz]of[[3,100],[-13,66],[13,58],[-3,48],[13,20],
-      [-13,-12],[3,-30],[-3,-52]])
+  for(const[bx,bz]of[[3,100],[-12.4,66],[12.4,58],[-3,48],[12.4,20],
+      [-12.4,-12],[3,-30],[-3,-52]])
     for(let i=0;i<3;i++)
       solid(0.64,0.98,0.64,bx+i*0.7,0.49,bz+(i%2)*0.42,
         M(i%2?0x5e3a24:0x33424e,{rough:0.6,metal:0.5}),
@@ -57070,6 +58177,13 @@ function buildCh7Scene3(C){
   const bridgeGateCol={x0:-3.7,x1:3.7,z0:-70.4,z1:-69.6,y0:0,
     y1:5.2,mat:'metal'};
   colliders.push(bridgeGateCol);
+  /* v6.72 rocket launcher kind: weapons.js now ships
+     TW.GUNS.launcher (RPF-7, def.rocket projectile via
+     game2 spawnRocket). Pickup grants it as a field gun
+     (slot 2) through the existing pickup logic; the campaign
+     interact rocket remains only as a no-kind fallback. */
+  const launcherKind=(TW.GUNS&&(TW.GUNS.rpg?'rpg':
+    TW.GUNS.launcher?'launcher':null))||null;
   /* rocket launcher pickup */
   const launcher=new THREE.Group();
   launcher.position.set(-6.5,0.55,-66);g.add(launcher);
@@ -57104,22 +58218,33 @@ function buildCh7Scene3(C){
     for(let i=0;i<7;i++)
       solid(1.1,deckY,1.1,sx*5.8,deckY/2,-98-i*6.2,concD);
   }
-  for(let i=0;i<12;i++){ /* ramp steps up (collider == visual) */
-    const rz=-85.0-i*0.95,ry=0.25+i*0.5;
-    solid(13,ry+0.3,1.2,0,(ry+0.3)/2-0.3,rz,concM,
-      {surface:true,noCollide:true});
-    surfaces.push({x0:-6.5,x1:6.5,z0:rz-0.6,z1:rz+0.6,
-      h:ry+0.0});
+  /* v6.72 LOW steps: 24 x 0.25 m rise (was 12 x 0.5 m, at the
+     0.45/0.55 step-over limit for player + bots) over the same
+     12 m run, visual tread == height. ONE smooth ramp surface
+     per direction (per-step surfaces polluted nav layers:
+     cand heights deduped at 0.6 m and capped at 3 layers, so
+     allies could not path the flight). Ramp slope 0.5/m:
+     adjacent nav cells differ 0.5 <= A* 0.55 limit. */
+  for(let i=0;i<24;i++){
+    const rz=-84.25-i*0.5,ry=0.25+i*0.25;
+    solid(13,ry,0.56,0,ry/2,rz,concM,{noCollide:true});
+    box(sg,13,0.05,0.10,0,ry+0.01,rz+0.24,
+      M(0xd8a018,{rough:0.7})).castShadow=false; /* nosing */
   }
   surfaces.push({x0:-6.5,x1:6.5,z0:-96,z1:-84,h:0,ramp:'z',h0:6,h1:0});
   surfaces.push({x0:-6.5,x1:6.5,z0:-148,z1:-136,h:0,ramp:'z',h0:0,h1:6});
-  for(let i=0;i<12;i++){ /* ramp down to HQ */
-    const rz=-137.0-i*0.95,ry=deckY-0.25-i*0.5;
-    solid(13,Math.max(ry,0.3),1.2,0,Math.max(ry,0.3)/2,rz,concM,
-      {surface:true,noCollide:true});
-    surfaces.push({x0:-6.5,x1:6.5,z0:rz-0.6,z1:rz+0.6,
-      h:Math.max(ry,0.3)});
+  for(let i=0;i<24;i++){ /* low steps down to HQ */
+    const rz=-136.25-i*0.5,ry=deckY-0.25-i*0.25;
+    solid(13,Math.max(ry,0.12),0.56,0,Math.max(ry,0.12)/2,rz,concM,
+      {noCollide:true});
+    box(sg,13,0.05,0.10,0,Math.max(ry,0.12)+0.01,rz-0.24,
+      M(0xd8a018,{rough:0.7})).castShadow=false;
   }
+  for(const sx of[-1,1]){ /* ramp side stringers */
+    const st1=box(sg,0.35,0.5,13.4,sx*6.65,3.0,-90,steelM);
+    st1.rotation.x=Math.atan2(6,12);
+    const st2=box(sg,0.35,0.5,13.4,sx*6.65,3.0,-142,steelM);
+    st2.rotation.x=-Math.atan2(6,12);}
   /* bridge cover: wreck cars + barriers on deck */
   for(const[wx,wz,wry]of[[-3.8,-102,0.3],[4.0,-108,-0.25],
       [-4.2,-122,0.15],[3.6,-129,0.4]]){
@@ -57211,6 +58336,7 @@ function buildCh7Scene3(C){
     yardLive:false,roadLive:false,escortLive:false,
     bridgeLive:false,wave:0,deadT:-1,doneT:-1,objective:'',
     rockets:0,hasLauncher:false,laserT:-1,gunRunT:-1,
+    hqDoorBlown:false,laserBarBlown:false,
     repairT:-1,trackBroken:false,trackFixed:false,
     gateOpen:false,bridgeGateOpen:false,barrierBlown:false,
     tankZ:30,tankHp:3200,tankMaxHp:3200,cannonT:3,
@@ -57276,6 +58402,18 @@ function buildCh7Scene3(C){
     mp._swap=null;mp._swapAmt=0;mp.inspectT=-1;mp.mounted=false;
     mp.buildViewmodel();mp.applyBodyVisibility();
     mp.viewGroup.visible=true;
+    if(S.hasLauncher&&launcherKind)grantLauncher(false);
+  }
+  function grantLauncher(draw){
+    if(!launcherKind)return false;
+    mp._fieldGun={id:launcherKind,slot:2};
+    mp.weapons[launcherKind]={ammo:1,reserve:5,reloadStage:-1,
+      reloadT:0,mode:'semi',chambered:true,emptyReload:false,
+      reloadKind:null,reloadPlan:null,reloadTotal:0,
+      boltCycleT:0};
+    S.rockets=6;
+    if(draw)mp.switchGun(launcherKind);
+    return true;
   }
   refillPlayer();
   const anchors=new Map();
@@ -57430,9 +58568,15 @@ function buildCh7Scene3(C){
     if(e.bot&&e.bot.setObjective)e.bot.setObjective(x,z,y||0,r);}
   function clearHot(e){
     if(e.bot&&e.bot.clearObjective)e.bot.clearObjective();}
-  /* Mammoth-01 heavy tank */
+  /* Mammoth-01 heavy tank. v6.72: vehicles.js nose = -Z and
+     the tank advances toward -Z, so hull ry=0 (ry=PI drove it
+     barrel-backward). Turret is split out of the merged mesh
+     and tracks enemies independently of the hull. */
   const tankVeh=veh('tank',{color:0x4c5244,marking:'猛獁-01'},g,
-    0,0,S.tankZ,Math.PI);
+    0,0,S.tankZ,0);
+  const tankTurret=ch7SplitTurret(tankVeh.group);
+  S.turretYaw=0;S.tankTarget=null;S.pendingShot=null;
+  flags.turretSplit=tankTurret?tankTurret.userData.splitMeshes:0;
   const tankCol={x0:-1.95,x1:1.95,z0:S.tankZ-4.1,z1:S.tankZ+4.1,
     y0:0,y1:2.5,mat:'metal'};
   colliders.push(tankCol);
@@ -57518,7 +58662,7 @@ function buildCh7Scene3(C){
     else if(p==='bridgehead')setObjective('橋頭防線 · 火箭筒打戰車',
       !S.hasLauncher?'拾取反坦克火箭筒（左側標記）':
       '敵步兵戰車 '+ifvs.filter(v=>v.alive).length+
-      ' / 2 · 火箭彈 '+S.rockets+'（互動鍵發射）');
+      ' / 2 · 火箭彈 '+S.rockets+'（開火鍵發射，可炸門）');
     else if(p==='bridge')setObjective('雙層高架橋 · 橋面死守',
       '橋面敵軍 '+alivePool('bridge')+
       ' / 15 · 無畏碎頭盔、盾兵打腳／繞後');
@@ -57629,6 +58773,7 @@ function buildCh7Scene3(C){
   const _origFireBullet=game.fireBullet;
   game.fireBullet=function(shooter,origin,dir,def,opts){
     const r=_origFireBullet.call(game,shooter,origin,dir,def,opts);
+    if(def&&def.rocket)return r; /* projectile resolves hits */
     if(shooter&&shooter.team==='ally'){
       const targets=[];
       for(const tw of towers)if(tw.alive)
@@ -57703,7 +58848,10 @@ function buildCh7Scene3(C){
     syncObjective();
   }
   function blowBarrier(){
-    if(S.barrierBlown)return;S.barrierBlown=true;
+    /* rocket may have removed it physically in an earlier
+       phase: still run the script transition when due */
+    if(S.barrierBlown&&S.phase==='escort')return;
+    S.barrierBlown=true;
     for(const col of barrierCols){
       const gi=colliders.indexOf(col);
       if(gi>=0)colliders.splice(gi,1);}
@@ -57719,17 +58867,60 @@ function buildCh7Scene3(C){
     showHint('路障清除——護送猛獁-01 沿工業大道推進');
     syncObjective();
   }
+  /* v6.72 turret tracks the target, hull keeps facing -Z.
+     tankCannon only QUEUES the shot; it fires once the barrel
+     is aligned (<=0.10 rad, 1.8 s hard cap), muzzle flash at
+     the real barrel tip for the current turret yaw. */
+  function turretDesiredYaw(tx,tz){
+    return Math.atan2(-(tx-0),-(tz-(S.tankZ-0.2)));}
   function tankCannon(tx,ty,tz,big){
-    muzzleFlash.position.set(0,2.15,S.tankZ-6.6);
+    S.tankTarget={x:tx,z:tz};
+    S.pendingShot={tx:tx,ty:ty,tz:tz,big:big,wait:0};
+  }
+  function fireTankCannon(sh){
+    const ty2=S.turretYaw||0;
+    const mx=-5.98*Math.sin(ty2),mz=S.tankZ-0.2-5.98*Math.cos(ty2);
+    muzzleFlash.position.set(mx,1.95,mz);
     muzzleFlash.material.opacity=0.95;
     muzzleFlash.scale.set(4.2,4.2,1);
     CAudio.explosion(true);
     for(let i=0;i<10;i++)
-      partsFx.spawn({x:(Math.random()-0.5)*1.6,y:2.1,
-        z:S.tankZ-6.2-i*0.8,scale:1.5,color:0x9a9488,
-        opacity:0.4,vx:(Math.random()-0.5)*1.4,vy:0.7,
-        vz:-2.2,life:1.8,grow:1.6,drag:0.5});
-    setTimeout(()=>explosionAt(tx,ty,tz,ty>3?3:0,big),260);
+      partsFx.spawn({x:mx+(Math.random()-0.5)*1.2,y:1.95,
+        z:mz-i*0.5*Math.cos(ty2),scale:1.5,color:0x9a9488,
+        opacity:0.4,vx:-Math.sin(ty2)*2.2+(Math.random()-0.5),
+        vy:0.7,vz:-Math.cos(ty2)*2.2,life:1.8,grow:1.6,drag:0.5});
+    setTimeout(()=>explosionAt(sh.tx,sh.ty,sh.tz,
+      sh.ty>3?3:0,sh.big),260);
+  }
+  function updateTurret(dt){
+    let tgt=S.pendingShot?{x:S.pendingShot.tx,z:S.pendingShot.tz}
+      :S.tankTarget;
+    if(!tgt||(S.phase==='escort'||S.phase==='bridgehead')){
+      let best=null,bd=58;
+      const consider=(x,z)=>{const d=Math.hypot(x,z-S.tankZ);
+        if(d<bd){bd=d;best={x:x,z:z};}};
+      for(const name of['escort','bridge'])
+        for(const e of pool[name])
+          if(e.alive)consider(e.pos.x,e.pos.z);
+      for(const b of bunkers)if(b.alive)consider(b.x,b.z);
+      for(const v of ifvs)if(v.alive)consider(v.x,v.z);
+      if(!S.bridgeGateOpen&&S.tankZ<-48)consider(0,-70);
+      if(best)tgt=best;
+    }
+    const want=tgt?turretDesiredYaw(tgt.x,tgt.z):0;
+    let diff=want-(S.turretYaw||0);
+    while(diff>Math.PI)diff-=Math.PI*2;
+    while(diff<-Math.PI)diff+=Math.PI*2;
+    const step=clamp(diff,-0.55*dt,0.55*dt);
+    S.turretYaw=(S.turretYaw||0)+step;
+    if(tankTurret)tankTurret.rotation.y=S.turretYaw;
+    flags.turretYaw=+S.turretYaw.toFixed(3);
+    if(S.pendingShot){
+      S.pendingShot.wait+=dt;
+      if(Math.abs(diff)<=0.10||S.pendingShot.wait>1.8){
+        const sh=S.pendingShot;S.pendingShot=null;
+        fireTankCannon(sh);}
+    }
   }
   function collapseBunker(b){
     if(!b.alive)return;b.alive=false;
@@ -57740,11 +58931,13 @@ function buildCh7Scene3(C){
       const gi=colliders.indexOf(b.col);
       if(gi>=0){colliders.splice(gi,1);world.buildNav();}
       showHint('猛獁-01 主砲轟塌碉堡');
-    },300);
+    },950);
   }
   function blowBridgeGate(){
-    if(S.bridgeGateOpen)return;S.bridgeGateOpen=true;
-    tankCannon(0,2.6,-70,true);
+    if(S.bridgeGateOpen&&S.phase==='bridgehead')return;
+    const alreadyOpen=S.bridgeGateOpen;
+    S.bridgeGateOpen=true;
+    if(!alreadyOpen)tankCannon(0,2.6,-70,true);
     setTimeout(()=>{
       const gi=colliders.indexOf(bridgeGateCol);
       if(gi>=0){colliders.splice(gi,1);world.buildNav();
@@ -57754,7 +58947,7 @@ function buildCh7Scene3(C){
       bridgeGate.position.y=-0.5;
       explosionAt(0,2.4,-70,0,true);
       showHint('猛獁-01 轟開橋頭防線——留橋頭火力掩護');
-    },320);
+    },950);
     S.phase='bridgehead';
     setSquadAnchors([[-5,-62],[5,-62],[0,-59]]);
     crew.forEach((e,i)=>setAnchor(e,-7+i*4.6,-60));
@@ -57763,9 +58956,54 @@ function buildCh7Scene3(C){
   function engageBridge(){
     if(S.bridgeLive)return;S.bridgeLive=true;
     engagePool('bridge',0,-114,26,deckY);
-    setSquadAnchors([[-4,-92,deckY],[4,-92,deckY],[0,-89,deckY]]);
+    setSquadAnchors([[-4,-98,deckY],[4,-98,deckY],[0,-96.5,deckY]]);
     showHint('高架橋橋面——無畏與盾兵死守，清 15 名');
     syncObjective();
+  }
+  /* v6.72 炸門: a rocket that hits a scripted door/barrier
+     blows it open (physical removal + nav rebuild always;
+     phase advance only where the script already allows it,
+     so blowing a door early cannot skip a whole segment). */
+  function removeCollider(col){
+    const gi=colliders.indexOf(col);
+    if(gi>=0){colliders.splice(gi,1);world.buildNav();
+      for(const e of entities)if(e.bot){
+        e.bot.dest=null;e.bot.path=null;}}}
+  function blowDoorAt(x,y,z){
+    if(!S.gateOpen&&Math.abs(x)<3.4&&Math.abs(z-58)<1.2&&y<4.8){
+      if(S.phase==='yard')openGate();
+      else{S.gateOpen=true;removeCollider(gateCollider);
+        gateGroup.position.y=4.5;gateGroup.rotation.z=0.18;}
+      showHint('火箭彈炸開哨卡大門');return true;}
+    if(!S.barrierBlown&&Math.abs(x)<7.4&&Math.abs(z-18)<1.4&&y<2.6){
+      if(S.phase==='road')blowBarrier();
+      else{S.barrierBlown=true;
+        for(const col of barrierCols)removeCollider(col);
+        barrierGroup.children.forEach((m,i)=>{
+          m.rotation.z=(i%2?1:-1)*0.5;m.position.y=0.45;});}
+      showHint('火箭彈炸開反坦克路障');return true;}
+    if(!S.bridgeGateOpen&&Math.abs(x)<4.0&&
+       Math.abs(z+70)<1.4&&y<5.6){
+      if(S.phase==='escort'||S.phase==='bridgehead')
+        blowBridgeGate();
+      else{S.bridgeGateOpen=true;removeCollider(bridgeGateCol);
+        bridgeGate.rotation.x=-1.25;bridgeGate.position.y=-0.5;}
+      showHint('火箭彈炸開橋頭防線大門');return true;}
+    if(!S.laserBarBlown&&Math.abs(x)<7.2&&
+       Math.abs(z+133.5)<1.6&&y>deckY-1&&y<deckY+3){
+      S.laserBarBlown=true;laserBar.visible=false;
+      removeCollider(laserBarCol);
+      if(S.phase==='bridge'||S.phase==='laser'){
+        S.phase='hq';showHint('火箭彈炸開橋端路障——衝進聯合指揮部');}
+      else showHint('火箭彈炸開橋端路障');
+      syncObjective();return true;}
+    if(!S.hqDoorBlown&&Math.abs(x)<3.4&&
+       Math.abs(z+152)<1.6&&y<6){
+      S.hqDoorBlown=true;removeCollider(hqDoorCol);
+      hqDoor.rotation.y=-1.25;hqDoor.position.y=-0.4;
+      showHint('火箭彈炸開聯合指揮部大門');
+      syncObjective();return true;}
+    return false;
   }
   function fireRocket(){
     if(!S.hasLauncher||S.rockets<=0)return false;
@@ -57813,7 +59051,7 @@ function buildCh7Scene3(C){
   function checkpoint(){
     S.retries++;flags.retries=S.retries;S.deadT=-1;
     const spots={yard:[0,114,0],road:[0,62,0],escort:null,
-      bridgehead:[-3,-62,0],bridge:[0,-90,deckY],
+      bridgehead:[-3,-62,0],bridge:[0,-97,deckY],
       laser:[0,-124,deckY],hq:[0,-142,0]};
     let sp=spots[S.phase];
     if(S.phase==='escort')
@@ -57880,10 +59118,12 @@ function buildCh7Scene3(C){
     if(input.reloadReq){input.reloadReq=false;
       if(alive)mp.startReload();}
     if(input.swapReq){input.swapReq=false;
-      if(alive)mp.switchGun(mp.gunId==='ar'?'pistol':'ar');}
+      if(alive){if(S.hasLauncher&&launcherKind&&mp.cycleGun)
+        mp.cycleGun();else mp.switchGun(mp.gunId==='ar'?'pistol':'ar');}}
     if(input.weaponReq){const id=input.weaponReq;
       input.weaponReq=null;
-      if(alive&&(id==='ar'||id==='pistol'))mp.switchGun(id);}
+      if(alive&&(id==='ar'||id==='pistol'||id===launcherKind))
+        mp.switchGun(id);}
     if(input.modeReq){input.modeReq=false;
       if(alive)mp.toggleFireMode();}
     if(input.inspectReq){input.inspectReq=false;
@@ -57982,6 +59222,7 @@ function buildCh7Scene3(C){
       mp.weapons.ar=prev.weaponAr;
       mp.weapons.pistol=prev.weaponPistol;
       mp.keys={};mp.mouseDown=false;mp.adsHeld=false;
+      mp._fieldGun=null;
       mp.viewGroup.visible=false;
       $('hud').style.display=prev.hudDisplay;
       if($('scorebar'))$('scorebar').style.display=prev.scorebarDisplay;
@@ -58000,9 +59241,13 @@ function buildCh7Scene3(C){
         hp:Math.round(t.hp)})),
       mines:mines.map(m=>m.alive),
       tank:{z:+S.tankZ.toFixed(1),hp:Math.round(S.tankHp),
-        trackBroken:S.trackBroken,trackFixed:S.trackFixed},
+        trackBroken:S.trackBroken,trackFixed:S.trackFixed,
+        hullYaw:+tankVeh.group.rotation.y.toFixed(3),
+        turretYaw:+(S.turretYaw||0).toFixed(3),
+        turretSplit:flags.turretSplit||0},
       ifvs:ifvs.map(v=>({alive:v.alive,hp:Math.round(v.hp)})),
       rockets:S.rockets,hasLauncher:S.hasLauncher,
+      launcherKind:launcherKind,hqDoorBlown:S.hqDoorBlown,
       interact:(()=>{const pt=interactPoint();
         return{available:!!pt,label:pt?pt.label:'',
           id:pt?pt.id:''};})(),
@@ -58048,7 +59293,7 @@ function buildCh7Scene3(C){
         S.trackBroken=true;S.trackFixed=true;S.tankZ=-62;
         blowBridgeGate();}
       else if(S.phase==='bridgehead'){
-        S.hasLauncher=true;S.rockets=4;
+        S.hasLauncher=true;S.rockets=6;grantLauncher(false);
         launcher.visible=false;
         ifvs.forEach(killIFV);
         S.phase='bridge';engageBridge();}
@@ -58363,8 +59608,27 @@ function buildCh7Scene3(C){
               e.bot.searchPoint=null;}
           }
         }
-      /* tank visual + collider follow */
+      if(launcherKind&&S.hasLauncher&&mp.weapons[launcherKind])
+        S.rockets=(mp.weapons[launcherKind].ammo||0)+
+          (mp.weapons[launcherKind].reserve||0);
+      for(const rk of(game.rockets||[])){
+        if(rk._ch7Hit)continue;
+        if(blowDoorAt(rk.pos.x,rk.pos.y,rk.pos.z)){
+          rk._ch7Hit=true;continue;}
+        for(const v of ifvs)
+          if(v.alive&&Math.hypot(rk.pos.x-v.x,rk.pos.z-v.z)<3.0&&
+             rk.pos.y<3.2){rk._ch7Hit=true;v.hp-=340;
+            if(v.hp<=0)killIFV(v);break;}
+        if(rk._ch7Hit)continue;
+        for(const tw of towers)
+          if(tw.alive&&Math.hypot(rk.pos.x-tw.x,rk.pos.z-tw.z)<2.2&&
+             Math.abs(rk.pos.y-tw.y)<2.4){
+            rk._ch7Hit=true;breakTower(tw);break;}
+      }
+      updateTurret(dt);
+      /* tank visual + collider follow (hull always ry=0) */
       tankVeh.group.position.set(0,0,S.tankZ);
+      tankVeh.group.rotation.y=0;
       tankLabel.position.set(0,3.15,S.tankZ+4.4);
       tankCol.z0=S.tankZ-4.1;tankCol.z1=S.tankZ+4.1;
       const showTank=['road','escort','bridgehead']
@@ -58379,28 +59643,50 @@ function buildCh7Scene3(C){
         elTankFill.style.background=
           S.tankHp<S.tankMaxHp*0.3?'#ff5040':'#8ac86a';
       }
-      /* rockets in flight */
+      /* rockets in flight (substepped: 46 m/s cannot tunnel
+         through a door/wall between frames) */
       for(let i=rocketsInFlight.length-1;i>=0;i--){
         const r=rocketsInFlight[i];r.t+=dt;
-        r.pos.addScaledVector(r.dir,dt*46);
+        let hit=r.t>3.2;
+        const steps=Math.max(1,Math.ceil(dt*46/0.35));
+        for(let st=0;st<steps&&!hit;st++){
+          r.pos.addScaledVector(r.dir,dt*46/steps);
+          if(r.pos.y<0.1){hit=true;break;}
+          if(blowDoorAt(r.pos.x,r.pos.y,r.pos.z)){hit=true;break;}
+          for(const v of ifvs)
+            if(v.alive&&Math.hypot(r.pos.x-v.x,r.pos.z-v.z)<3.0&&
+               r.pos.y<3.2){
+              v.hp-=340;hit=true;
+              if(v.hp<=0)killIFV(v);
+              else showHint('火箭命中戰車 · 剩餘裝甲 '+
+                Math.max(0,Math.round(v.hp)));
+              break;}
+          if(hit)break;
+          for(const tw of towers)
+            if(tw.alive&&Math.hypot(r.pos.x-tw.x,r.pos.z-tw.z)<2.2&&
+               Math.abs(r.pos.y-tw.y)<2.4){
+              hit=true;breakTower(tw);break;}
+          if(hit)break;
+          for(const c of colliders){
+            if(c===tankCol||c.disabled)continue;
+            if(r.pos.x>c.x0-0.15&&r.pos.x<c.x1+0.15&&
+               r.pos.z>c.z0-0.15&&r.pos.z<c.z1+0.15&&
+               r.pos.y>c.y0-0.15&&r.pos.y<c.y1+0.15){
+              hit=true;break;}}
+        }
         r.grp.position.copy(r.pos);
         partsFx.spawn({x:r.pos.x,y:r.pos.y,z:r.pos.z,scale:0.8,
           color:0xcac4b8,opacity:0.45,life:0.7,grow:1.1,drag:0.3});
-        let hit=r.t>3.2||r.pos.y<0.1;
-        for(const v of ifvs)
-          if(v.alive&&Math.hypot(r.pos.x-v.x,r.pos.z-v.z)<3.0&&
-             r.pos.y<3.2){
-            v.hp-=340;hit=true;
-            if(v.hp<=0)killIFV(v);
-            else showHint('火箭命中戰車 · 剩餘裝甲 '+
-              Math.max(0,Math.round(v.hp)));
-          }
-        for(const tw of towers)
-          if(tw.alive&&Math.hypot(r.pos.x-tw.x,r.pos.z-tw.z)<2.2&&
-             Math.abs(r.pos.y-tw.y)<2.4){
-            hit=true;breakTower(tw);}
         if(hit){
-          explosionAt(r.pos.x,Math.max(r.pos.y,0.6),r.pos.z,0,true);
+          explosionAt(r.pos.x,Math.max(r.pos.y,0.6),r.pos.z,
+            r.pos.y>deckY-1?deckY:0,true);
+          for(const name of['yard','road','escort','bridge'])
+            for(const e of pool[name])
+              if(e.alive&&Math.hypot(e.pos.x-r.pos.x,
+                  e.pos.z-r.pos.z)<4.5&&
+                  Math.abs(e.pos.y+1-r.pos.y)<3.5)
+                game.damage(e,130,pe,false,null,
+                  {kind:'explosion'});
           g.remove(r.grp);rocketsInFlight.splice(i,1);
         }
       }
@@ -58543,12 +59829,28 @@ function buildCh7Scene3(C){
           return true;}};}
     if(!S.hasLauncher&&Math.hypot(px+6.5,pz+66)<3.6&&py<2.5){
       return{id:'launcher',label:'拾取反坦克火箭筒',
-        run:()=>{S.hasLauncher=true;S.rockets=4;
+        run:()=>{S.hasLauncher=true;S.rockets=6;
           launcher.visible=false;CAudio.partClack();
-          showHint('火箭筒入手 · 4 發——瞄準戰車按互動鍵發射');
+          if(grantLauncher(true))
+            showHint('RPF-7 破城火箭筒入手 · 6 發——開火鍵發射，可炸大門');
+          else showHint('火箭筒入手 · 6 發——瞄準戰車/大門按互動鍵發射');
           syncObjective();return true;}};}
-    if(S.hasLauncher&&S.rockets>0&&
-       (S.phase==='bridgehead'||ifvs.some(v=>v.alive))){
+    if(S.hasLauncher&&S.rockets<=0&&
+       Math.hypot(px+6.5,pz+66)<3.6&&py<2.5){
+      return{id:'rocket-ammo',label:'補充火箭彈（+6）',
+        run:()=>{S.rockets=6;grantLauncher(false);
+          CAudio.partClack();
+          showHint('火箭彈補充 · 6 發');syncObjective();
+          return true;}};}
+    /* v6.72: holding the real tube -> fire button shoots it;
+       not holding -> interact draws it. No-kind fallback keeps
+       the campaign interact rocket, usable in ANY phase. */
+    if(S.hasLauncher&&launcherKind&&mp.gunId!==launcherKind&&
+       S.rockets>0){
+      return{id:'draw-launcher',
+        label:'拿出火箭筒（'+S.rockets+' 發）',
+        run:()=>{mp.switchGun(launcherKind);return true;}};}
+    if(S.hasLauncher&&!launcherKind&&S.rockets>0){
       return{id:'rocket',label:'發射火箭彈（'+S.rockets+'）',
         run:()=>fireRocket()};}
     if(S.phase==='laser'&&S.laserT<0&&
@@ -58836,7 +60138,7 @@ function buildCh7Scene5(C){
     rebar.rotation.x=1.1;}
   /* Mammoth-01 silhouette on the avenue (turns to ash) */
   const tankVeh=veh('tank',{color:0x4c5244,marking:'猛獁-01'},g,
-    -9,0,-6,Math.PI+0.3);
+    -9,0,-6,0.3); /* nose -Z, toward the blast */
   const silM=M(0x241f1a,{rough:1});
   const silM2=M(0x2e2822,{rough:1});
   for(let i=0;i<16;i++){
@@ -58853,42 +60155,73 @@ function buildCh7Scene5(C){
     const tw=box(g,19,th,19,-160+i*32,th/2,-205-(i%3)*24,silM);
     tw.castShadow=false;}
   /* nuclear fireball + shockwave + mushroom cloud */
-  const fireball=sprite(g,0,26,-215,10,0xfff6e0,0,true);
-  const fireCore=sprite(g,0,22,-212,6,0xffd9a0,0,true);
-  const shock=new THREE.Mesh(
-    new THREE.TorusGeometry(1,0.16,10,64),
-    new THREE.MeshBasicMaterial({color:0xf4ead8,transparent:true,
-      opacity:0,depthWrite:false}));
-  shock.position.set(0,16,-205);shock.rotation.x=Math.PI/2.25;
-  g.add(shock);
+  const fireball=sprite(g,0,30,-198,10,0xfff6e0,0,true);
+  const fireCore=sprite(g,0,24,-195,6,0xffd9a0,0,true);
+  /* v6.73: no regular torus ring -- the shockwave is a rolling
+     wall of thick smoke/dust; mushroom is huge, fiery, centred
+     on the avenue axis, pushing the sky clouds apart. */
+  const shock=new THREE.Group();shock.visible=false;g.add(shock);
+  const shockPuffs=[];
+  for(let i=0;i<110;i++){
+    const fx=(i%22)/21*2-1, row=Math.floor(i/22);
+    const sp=sprite(shock,fx*95+Math.sin(i*12.9)*7,
+      3+row*6.5+Math.abs(Math.sin(i*7.7))*7,Math.sin(i*5.3)*9,
+      20+((i*37)%26),i%4?0x3e3228:0x6e4f36,0,false);
+    sp.userData={fx:fx,row:row,seed:i*1.37,base:sp.scale.x};
+    shockPuffs.push(sp);}
   const mushroom=new THREE.Group();
-  mushroom.position.set(0,0,-218);g.add(mushroom);
+  mushroom.position.set(0,0,-196);g.add(mushroom);
   mushroom.visible=false;
   const cloudMats=[
-    new THREE.MeshStandardMaterial({color:0x4a4038,roughness:1,
-      flatShading:true}),
-    new THREE.MeshStandardMaterial({color:0x5e5044,roughness:1,
-      flatShading:true}),
-    new THREE.MeshStandardMaterial({color:0x38322c,roughness:1,
-      flatShading:true})];
-  const cap=new THREE.Group();cap.position.y=88;mushroom.add(cap);
-  for(let i=0;i<26;i++){
-    const a=i/26*Math.PI*2,rr=8+((i*37)%22);
-    const s=sph(cap,7+((i*29)%9),Math.cos(a)*rr,
-      Math.sin(i*2.7)*5.5,Math.sin(a)*rr*0.72,
-      cloudMats[i%3],1.25,0.72,1.05);
+    new THREE.MeshStandardMaterial({color:0x2e2118,roughness:1,fog:false,
+      flatShading:true,emissive:0xa84812,emissiveIntensity:0.38}),
+    new THREE.MeshStandardMaterial({color:0x4a2c18,roughness:1,fog:false,
+      flatShading:true,emissive:0xd96a18,emissiveIntensity:0.48}),
+    new THREE.MeshStandardMaterial({color:0x1f1812,roughness:1,fog:false,
+      flatShading:true,emissive:0x8a3c10,emissiveIntensity:0.30}),
+    new THREE.MeshBasicMaterial({color:0xff7a1e,fog:false})];
+  const cap=new THREE.Group();cap.position.y=74;mushroom.add(cap);
+  for(let i=0;i<42;i++){
+    const a=i/42*Math.PI*2,rr=10+((i*37)%30);
+    const s=sph(cap,8+((i*29)%11),Math.cos(a)*rr,
+      Math.sin(i*2.7)*7,Math.sin(a)*rr*0.70,
+      cloudMats[i%3],1.35,0.78,1.05);
     s.castShadow=false;}
-  const capTop=sph(cap,17,0,7,0,cloudMats[1],1.5,0.62,1.15);
+  for(let i=0;i<18;i++){ /* fire burning inside the cap */
+    const a=i/18*Math.PI*2;
+    const s=sph(cap,5+((i*23)%6),Math.cos(a)*(8+(i*31)%22),
+      -4+Math.sin(i*3.1)*5,Math.sin(a)*16,cloudMats[3],1.3,0.8,1);
+    s.castShadow=false;}
+  const capTop=sph(cap,20,0,9,0,cloudMats[1],1.65,0.66,1.2);
   capTop.castShadow=false;
   const stem=new THREE.Group();mushroom.add(stem);
-  for(let i=0;i<20;i++){
-    const y=4+i*4.3,rr=5.5+Math.sin(i*0.7)*2.2+i*0.22;
-    const s=sph(stem,rr,Math.sin(i*1.9)*2.4,y,
-      Math.cos(i*1.6)*2.0,cloudMats[i%3],1,1.25,1);
+  for(let i=0;i<26;i++){
+    const y=4+i*3.6,rr=6.5+Math.sin(i*0.7)*2.6+i*0.30;
+    const s=sph(stem,rr,Math.sin(i*1.9)*3.0,y,
+      Math.cos(i*1.6)*2.4,cloudMats[i%3],1,1.3,1);
+    s.castShadow=false;
+    if(i%2===0){const f=sph(stem,rr*0.55,Math.sin(i*2.3)*3.4,y+1,
+      2.8,cloudMats[3],1,1.5,0.7);f.castShadow=false;}}
+  for(let i=0;i<22;i++){ /* base fire/dust cloud */
+    const a=i/22*Math.PI*2;
+    const s=sph(mushroom,7+((i*29)%8),Math.cos(a)*(14+(i*37)%26),
+      4+((i*17)%7),Math.sin(a)*18,cloudMats[i%3],1.4,0.62,1);
     s.castShadow=false;}
-  const coreGlow=sprite(mushroom,0,34,4,58,0xff6a26,0,true);
-  const coreGlow2=sprite(mushroom,0,66,4,44,0xff8a3a,0,true);
-  const lightning=sprite(mushroom,4,72,8,30,0xcfe4ff,0,true);
+  /* sky clouds shoved apart around the column */
+  const skyClouds=new THREE.Group();g.add(skyClouds);
+  const skyPuffs=[];
+  for(let i=0;i<36;i++){
+    const side=i%2?1:-1;
+    const sp=sprite(skyClouds,side*(38+(i*41)%95),
+      78+((i*29)%52),-205+((i*37)%40)-20,
+      52+((i*31)%44),0x9a8878,0.30,false);
+    sp.userData={side:side,x0:sp.position.x};
+    skyPuffs.push(sp);}
+  const coreGlow=sprite(mushroom,0,30,26,80,0xff6a26,0,true);
+  const coreGlow2=sprite(mushroom,0,62,26,72,0xff9a3a,0,true);
+  const coreGlow3=sprite(mushroom,0,8,24,72,0xffc46a,0,true);
+  const lightning=sprite(mushroom,5,70,28,42,0xcfe4ff,0,true);
+  for(const gl of[coreGlow,coreGlow2,coreGlow3,lightning])gl.material.fog=false;
   /* ash-grey dust coats appear after the blast */
   const flags={chapter:7,scene:5,flash:false,shockwave:false,
     mushroom:false,geiger:0,endCard:false};
@@ -58902,7 +60235,7 @@ function buildCh7Scene5(C){
     {t:8.0,fn:()=>{flags.flash=true;CAudio.tinnitus();
       CAudio.explosion(true);}},
     {t:9.4,fn:()=>{flags.shockwave=true;CAudio.collapse();}},
-    {t:26.0,fn:()=>{flags.mushroom=true;mushroom.visible=true;}},
+    {t:20.0,fn:()=>{flags.mushroom=true;mushroom.visible=true;}},
     {t:63.5,fn:()=>{flags.endCard=true;}}];
   const actors=ch7Actors({ash:ash,anvil:anvil,sparrow:sparrow,
     grix:grix});
@@ -58933,7 +60266,7 @@ function buildCh7Scene5(C){
       capY:+cap.position.y.toFixed(1)};},
     update(t,dt){
       flags.flash=t>=8;flags.shockwave=t>=9.4;
-      flags.mushroom=t>=26;mushroom.visible=flags.mushroom;
+      flags.mushroom=t>=20;mushroom.visible=flags.mushroom;
       flags.endCard=t>=63.5;
       hqDoor.rotation.y=-1.5*seg(t,0.8,2.2);
       /* blast staging */
@@ -58943,13 +60276,19 @@ function buildCh7Scene5(C){
       fireball.scale.setScalar(10+seg(t,8,11)*190);
       fireCore.material.opacity=flashK*0.9;
       fireCore.scale.setScalar(6+seg(t,8,10.5)*120);
-      if(t>=9.4&&t<17){
-        const sk=seg(t,9.4,16.5);
-        shock.material.opacity=0.75*(1-sk);
-        shock.scale.setScalar(6+sk*230);
-        shock.position.z=lerp(-205,26,sk);
-        shock.position.y=lerp(16,3,sk);
-      }else shock.material.opacity=0;
+      if(t>=9.4&&t<19){
+        const sk=seg(t,9.4,18.5);
+        shock.visible=true;
+        shock.position.z=lerp(-192,34,Math.pow(sk,0.82));
+        for(const sp of shockPuffs){
+          const u=sp.userData;
+          sp.position.y=3+u.row*6.5+Math.sin(t*2.1+u.seed)*2.2+sk*7;
+          sp.position.x=u.fx*(60+sk*85)+Math.sin(t*1.3+u.seed)*4;
+          const sc=u.base*(0.55+sk*1.9);
+          sp.scale.set(sc,sc*0.72,1);
+          sp.material.opacity=0.85*Math.sin(Math.min(1,sk*1.15)*Math.PI*0.72)
+            *(1-sk*0.55);}
+      }else shock.visible=false;
       if(t>10.5&&t<13&&Math.random()<dt*30)
         partsFx.spawn({x:(Math.random()-0.5)*46,y:2+Math.random()*9,
           z:20-Math.random()*30,scale:3.2,color:0x8a8074,
@@ -58964,13 +60303,18 @@ function buildCh7Scene5(C){
         tankVeh.group.rotation.z=0.06;
       }
       if(mushroom.visible){
-        const mk=seg(t,26,44);
-        mushroom.scale.set(0.65+mk*1.15,0.55+mk*1.25,0.65+mk*1.15);
+        const mk=seg(t,20,46);
+        mushroom.scale.set(0.80+mk*1.35,0.62+mk*0.95,0.80+mk*1.15);
         cap.rotation.y=t*0.021;
         stem.rotation.y=-t*0.013;
-        cap.position.y=88+Math.sin(t*0.24)*2.2;
-        coreGlow.material.opacity=0.34+Math.sin(t*1.7)*0.10;
-        coreGlow2.material.opacity=0.26+Math.sin(t*2.3+1)*0.09;
+        cap.position.y=74+Math.sin(t*0.24)*2.2;
+        coreGlow.material.opacity=0.30+Math.sin(t*1.7)*0.13;
+        coreGlow2.material.opacity=0.26+Math.sin(t*2.3+1)*0.11;
+        coreGlow3.material.opacity=0.30+Math.sin(t*2.9)*0.12;
+        for(const sp of skyPuffs){
+          sp.position.x=sp.userData.x0+
+            sp.userData.side*mk*46;
+          sp.material.opacity=0.30+mk*0.22;}
         lightning.material.opacity=
           (Math.sin(t*7.3)>0.93||Math.sin(t*3.1+2)>0.96)?0.85:0;
         if(lightning.material.opacity>0&&Math.random()<dt*8)
@@ -59093,6 +60437,25 @@ const SCENE_NAMES_CH5={1:'第一場 · 霓虹上空',
 CHAPTERS[5]={names:SCENE_NAMES_CH5,builders:BUILDERS_CH5,max:3,
   playable:2,ambience:{1:'calm',2:'battle',3:'aftermath'}};
 
+
+/* v6.73 cutscene gallery: auto-built from CHAPTERS registry --
+   every non-playable scene of every chapter, present and future,
+   is listed with its name; adding a chapter/scene adds it here. */
+const CHAPTER_TITLES={1:'第一章《降臨日》',2:'第二章《日常巡檢》',
+  3:'第三章《7492-B 號中繼站》',4:'第四章《黑夜峽谷》',
+  5:'第五章《霓虹絞索》',6:'第六章《暗潮突襲》',
+  7:'第七章《死神之眼》'};
+function cutsceneList(){
+  const out=[];
+  for(const ch of Object.keys(CHAPTERS).map(Number).sort((a,b)=>a-b)){
+    const CH=CHAPTERS[ch];
+    for(let sc=1;sc<=CH.max;sc++){
+      if(sc===CH.playable)continue;
+      out.push({chapter:ch,scene:sc,
+        chapterTitle:CHAPTER_TITLES[ch]||('第'+ch+'章'),
+        name:CH.names[sc]||('第'+sc+'場')});}}
+  return out;}
+
 const C={
   active:false,paused:false,game:null,root:null,scene:null,sceneNum:0,t:0,
   chapter:1,
@@ -59115,7 +60478,9 @@ const C={
   setFade(op,color){
     const el=$('campaign-fade');if(!el)return;
     el.style.background=color||'#000';
-    el.style.opacity=clamp(op,0,1).toFixed(3);
+    this._fadeOp=clamp(op,0,1);
+    this._fadeWritten=this._frame||0;
+    el.style.opacity=this._fadeOp.toFixed(3);
   },
   setInteractVisible(v,label){
     const el=$('campaign-interact');if(!el)return;
@@ -59193,6 +60558,7 @@ const C={
   difficulty(){return campaignDifficulty();},
   setDifficulty(v){return setCampaignDifficulty(v);},
   showComplete(){
+    if(this._gallery){this.exit();return;}
     if(this.chapter<7){
       /* seamless chain: hold the end card briefly, then roll
          straight into the next chapter — no menu, no return
@@ -59415,8 +60781,11 @@ const C={
       this._titleTimer=setTimeout(()=>title.classList.remove('show'),
         n===1?4200:3000);
     }
-    this.setFade(this.isPlayable()||
-      (this.chapter===1&&n===5)?1:0,'#000');
+    /* v6.71b: every scene starts BLACK under its title card;
+       scene update() is the only writer after this and fades
+       in once -- no bright frame / black / bright alternation
+       while the heavy set builds (LAU video 4bbe). */
+    this.setFade(1,'#000');
     return this.state;
   },
   /* v6.50 in-place finale adoption: the chapter-3 combat
@@ -59497,13 +60866,21 @@ const C={
     this.active=true;this.state.active=true;
     this.paused=false;this.state.paused=false;
     this.state.finished=false;this.state.skipped=[];
-    this._chainAt=null;
+    this._chainAt=null;this._gallery=null;
     this.state.flags={};this.state.player=null;
     game.campaignActive=true;game.playing=false;game.paused=false;
     this._syncBloodLevel();
     this.gotoScene(1);
     return true;
   },
+  startCutscene(ch,sc){
+    if(!CHAPTERS[ch]||sc===CHAPTERS[ch].playable)return false;
+    if(!this.start(ch))return false;
+    this._gallery={chapter:ch,scene:sc};
+    this.state.flags.gallery=true;
+    if(sc!==1)this.gotoScene(sc);
+    return true;},
+  cutsceneList:cutsceneList,
   startChapter(n){return this.start(n);},
   startChapter2(){unlockSpeech();return this.start(2);},
   startChapter3(){unlockSpeech();return this.start(3);},
@@ -59569,7 +60946,8 @@ const C={
     const def=TW.MAPS.find(m=>m.id===game.selectedMap);
     if(def)game.loadMap(def);
     if(game.refreshAttachPreview)game.refreshAttachPreview();
-    game.showMenuTab('campaign',{keepScroll:true});
+    game.showMenuTab(this._gallery?'cutscenes':'campaign',
+      {keepScroll:true});this._gallery=null;
     $('menu').scrollTop=0;
   },
   skip(){
@@ -59577,6 +60955,7 @@ const C={
     bgmFinaleStop();   /* skip: stop(), even mid-fade-tail */
     this.state.skipped.push(this.sceneNum);
     cancelSpeech();
+    if(this._gallery){this.exit();return;}
     if(this.sceneNum<this.maxScene())
       this.gotoScene(this.sceneNum+1);
     else if(this.chapter<7)this.gotoChapter(this.chapter+1);
@@ -59606,8 +60985,17 @@ const C={
       try{scene.events[this.eventIdx].fn();}catch(e){}
       this.eventIdx++;
     }
+    this._frame=(this._frame||0)+1;
     scene.update(this.t,dt);
     if(this.scene!==scene)return;      // scene switched mid-update
+    /* v6.71b fade guard (all chapters): if a scene never writes
+       the fade in its opening seconds, fade in from the black
+       title card exactly once -- never stuck black, never
+       alternating. Scenes that hold black write it every frame
+       and are left alone. */
+    if(this.t>1.2&&this._fadeWritten!==this._frame&&
+       (this._fadeOp||0)>0)
+      this.setFade(1-seg(this.t,1.2,2.2),'#000');
     /* v6.51: cutscene joint pops spread into fast blends;
        playable combat/IPSC/child scenes are never limited */
     if(!this.isPlayable()){
@@ -59638,7 +61026,8 @@ const C={
     }
     if(!this.isPlayable()&&!this.state.finished&&
        this.t>=scene.duration){
-      if(this.sceneNum<this.maxScene())
+      if(this._gallery)this.exit();
+      else if(this.sceneNum<this.maxScene())
         this.gotoScene(this.sceneNum+1);
       else if(this.chapter<7)this.gotoChapter(this.chapter+1);
       else this.exit();
@@ -59899,6 +61288,20 @@ C._handTest={idlePose:idlePose,walkPose:walkPose,armPose:armPose,
       unlockSpeech();C.start(selectedChapter);});
   }
   selectChapter(1,false);
+  /* v6.73 cutscene gallery cards (real tap = click after no drag) */
+  const csList=$('cutscene-list');
+  if(csList){
+    for(const item of cutsceneList()){
+      const b=document.createElement('button');
+      b.type='button';b.className='cutscene-card';
+      b.dataset.chapter=item.chapter;b.dataset.scene=item.scene;
+      b.innerHTML='<span class="cs-ch">'+item.chapterTitle+'</span>'+
+        '<span class="cs-name">'+item.name+'</span>'+
+        '<span class="cs-play">▶ 播放 PLAY</span>';
+      bindTap(b,()=>{
+        unlockSpeech();C.startCutscene(item.chapter,item.scene);});
+      csList.appendChild(b);}}
+
   if(window.I18N&&I18N.onChange)
     I18N.onChange(()=>selectChapter(selectedChapter,false));
   C.selectChapter=selectChapter;
