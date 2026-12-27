@@ -26923,7 +26923,8 @@ TW.Player=class{
     }
     this.viewGroup.position.set(px,py,pz);
     this.viewGroup.rotation.set(rX,rY,rZ);
-    this.viewGroup.visible=e.alive&&!TW.Settings.thirdPerson;
+    this.viewGroup.visible=e.alive&&!TW.Settings.thirdPerson&&
+      !(TW.Campaign&&TW.Campaign.isPlayable&&TW.Campaign.active&&!TW.Campaign.isPlayable()); /* no FP arms in cutscenes */
 
     /* ---- left hand + magazine choreography ---- */
     let t01=0;
