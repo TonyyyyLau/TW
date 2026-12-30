@@ -100,7 +100,7 @@ body {
 (function(){
   const origFetch = window.fetch.bind(window);
   async function decodeB64(url, gunzip){
-    let text=''; if(url.includes('.part')){ for(let i=0;i<6;i++){ const rr=await origFetch(url+i); if(!rr.ok) throw new Error('Failed loading part '+i); text+=(await rr.text()).trim(); } } else { const r=await origFetch(url); if(!r.ok) throw new Error('Failed loading '+url); text=(await r.text()).trim(); }
+    let text=''; if(url.includes('.part')){ for(let i=0;i<(url.includes('pck')?25:6);i++){ const rr=await origFetch(url+i); if(!rr.ok) throw new Error('Failed loading part '+i); text+=(await rr.text()).trim(); } } else { const r=await origFetch(url); if(!r.ok) throw new Error('Failed loading '+url); text=(await r.text()).trim(); }
     const bin = atob(text);
     const bytes = new Uint8Array(bin.length);
     for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
@@ -115,7 +115,7 @@ body {
       return new Response(buf, {status:200, headers:{'Content-Type':'application/wasm','Content-Length':String(buf.byteLength)}});
     }
     if(url.endsWith('index.pck')){
-      const buf = await decodeB64('index.pck.b64', false);
+      const buf = await decodeB64('index.pck.gz.b64.part', true);
       return new Response(buf, {status:200, headers:{'Content-Type':'application/octet-stream','Content-Length':String(buf.byteLength)}});
     }
     return origFetch(input, init);
@@ -124,7 +124,7 @@ body {
 </script>
 <script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":12816,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":31762624,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
