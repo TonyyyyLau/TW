@@ -90,20 +90,20 @@ body {
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" src="" alt="">
+			<img id="status-splash" src="index.png" alt="">
 			<progress id="status-progress"></progress>
 			<div id="status-notice"></div>
 		</div>
 
 		<script>
-const __parts={"index.pck": 9, "index.wasm": 7}; const __blobs={};
-const __ready=(async()=>{ for(const name of Object.keys(__parts)){ let b64=''; for(let i=0;i<__parts[name];i++){ const r=await fetch(name+'.day3.gz.b64.part'+i); b64+=(await r.text()).trim(); } const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)); const stream=new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip')); __blobs[name]=await new Response(stream).arrayBuffer(); } })();
+const __parts={"index.pck": 14, "index.wasm": 6}; const __blobs={};
+const __ready=(async()=>{ for(const name of Object.keys(__parts)){ let b64=''; for(let i=0;i<__parts[name];i++){ const r=await fetch(name+'.day4.gz.b64.part'+i); b64+=(await r.text()).trim(); } const bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)); const stream=new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip')); __blobs[name]=await new Response(stream).arrayBuffer(); } })();
 const __origFetch=window.fetch.bind(window);
 window.fetch=async(input,init)=>{ const url=typeof input==='string'?input:input.url; for(const name of Object.keys(__parts)){ if(url.endsWith(name)){ await __ready; return new Response(__blobs[name],{headers:{'Content-Type':name.endsWith('.wasm')?'application/wasm':'application/octet-stream','Content-Length':String(__blobs[name].byteLength)}}); } } return __origFetch(input,init); };
 </script>
 <script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":15417968,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":23439664,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
