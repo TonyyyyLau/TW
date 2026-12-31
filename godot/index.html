@@ -96,46 +96,71 @@ body {
 		</div>
 
 		<script>
-// DAY95 fast loader: parallel part fetch (was 82 sequential), browser cache
-// allowed (versioned filenames; was no-store = full redownload every visit),
-// per-part base64 decode. PCK itself deduped 108.9MB -> 76.7MB.
-const __parts={'index.wasm':{n:6,s:'.day4.gz.b64.part'},'index.pck':{n:59,s:'.day95.gz.b64.part'}};
-const __blobs={}; let __done=0; const __total=65;
-function __prog(){const el=document.getElementById('status-notice'); if(el){el.style.display='block'; el.textContent='DAY95 LOADING '+__done+'/'+__total+' parts';}}
-async function __fetchParts(name){
-  const {n,s}=__parts[name]; const chunks=new Array(n); let next=0;
-  async function worker(){
-    while(next<n){ const i=next++;
-      const r=await fetch(name+s+i);
-      if(!r.ok) throw new Error(name+' part '+i+' HTTP '+r.status);
-      const t=(await r.text()).trim();
-      // wasm parts are slices of one base64 string; pck parts are each
-      // independently base64-encoded chunks. Handle both below.
-      chunks[i]=t; __done++; __prog();
+// DAY96 streaming loader (fixes iPad reload loop): parts are fetched one at a
+// time, base64-decoded, gzip-decompressed and handed to the engine as a
+// stream. The old loader kept every base64 string + decoded copy +
+// decompressed copy in memory at once (>300MB), so iOS killed/reloaded the
+// tab at the end of loading. Peak here is roughly one part (~2MB).
+const __parts={'index.wasm':{n:6,s:'.day4.gz.b64.part',size:35376909,joined:true},
+               'index.pck':{n:60,s:'.day96.gz.b64.part',size:77891073,joined:false}};
+let __done=0; const __total=66;
+function __prog(){const el=document.getElementById('status-notice');
+  if(el){el.style.display='block';
+    el.textContent='DAY96 LOADING '+Math.min(__done,__total)+'/'+__total+' parts';}}
+function __b64(t){const bin=atob(t);const u=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
+const __origFetch=window.fetch.bind(window);
+async function __fetchPart(url){
+  let err;
+  for(let a=0;a<3;a++){
+    try{const r=await __origFetch(url);
+      if(!r.ok)throw new Error(url+' HTTP '+r.status);
+      return (await r.text()).trim();
+    }catch(e){err=e;await new Promise(res=>setTimeout(res,800*(a+1)));}
+  }
+  throw err;
+}
+function __stream(name){
+  const cfg=__parts[name];let i=0,carry='',busy=false;
+  const src=new ReadableStream({
+    async pull(ctrl){
+      if(busy)return;busy=true;
+      try{
+        if(i>=cfg.n){
+          if(carry){ctrl.enqueue(__b64(carry));carry='';}
+          ctrl.close();return;
+        }
+        const t=await __fetchPart(name+cfg.s+i);i++;__done++;__prog();
+        if(cfg.joined){
+          const txt=carry+t,usable=txt.length-(txt.length%4);
+          carry=txt.slice(usable);
+          if(usable)ctrl.enqueue(__b64(txt.slice(0,usable)));
+        }else{
+          ctrl.enqueue(__b64(t));
+        }
+      }catch(e){ctrl.error(e);}
+      finally{busy=false;}
+    }
+  });
+  return src.pipeThrough(new DecompressionStream('gzip'));
+}
+window.fetch=async(input,init)=>{
+  const url=typeof input==='string'?input:input.url;
+  let path=url;try{path=new URL(url,location.href).pathname;}catch(e){}
+  for(const name of Object.keys(__parts)){
+    if(path.endsWith('/'+name)||path===name){
+      __prog();
+      return new Response(__stream(name),{headers:{
+        'Content-Type':name.endsWith('.wasm')?'application/wasm':'application/octet-stream',
+        'Content-Length':String(__parts[name].size)}});
     }
   }
-  await Promise.all(Array.from({length:Math.min(12,n)},worker));
-  let bin;
-  if(name==='index.pck'){
-    const bufs=chunks.map(t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)));
-    bin=new Uint8Array(bufs.reduce((a,b)=>a+b.length,0));
-    let o=0; for(const b of bufs){bin.set(b,o); o+=b.length;}
-  } else {
-    bin=Uint8Array.from(atob(chunks.join('')),c=>c.charCodeAt(0));
-  }
-  const stream=new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'));
-  __blobs[name]=await new Response(stream).arrayBuffer();
-}
-const __ready=(async()=>{ __prog(); await Promise.all(Object.keys(__parts).map(__fetchParts)); })();
-const __origFetch=window.fetch.bind(window);
-window.fetch=async(input,init)=>{ const url=typeof input==='string'?input:input.url;
-  for(const name of Object.keys(__parts)){ if(url.endsWith(name)){ await __ready;
-    return new Response(__blobs[name],{headers:{'Content-Type':name.endsWith('.wasm')?'application/wasm':'application/octet-stream','Content-Length':String(__blobs[name].byteLength)}}); } }
-  return __origFetch(input,init); };
+  return __origFetch(input,init);
+};
 </script>
-<script src="index.js?v=95"></script>
+<script src="index.js?v=96"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":76743528,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":77891073,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
