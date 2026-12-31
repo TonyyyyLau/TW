@@ -1,6 +1,22 @@
-Day16: bot merge (rifle/mag/optic/backpack one ArrayMesh draw, team armband, 8 meshes/bot, nearest-6 shadow budget, labels <42m, bots update in all combat maps incl Ch6-9), static merge extended to cylinder/sphere/capsule, city street detail (sandbag lines, jersey barriers, AC units, awnings, wire poles, scorch discs, drifting dust 1 draw), feed cleared per deploy. Measure llvmpipe: city draws471 prims414k, village414, ch9 637, range291, bots11 bot_meshes_per=8 bot_shadow_meshes=36. Cumulative Day4-16: Ch1 video+playable+aerial, Ch2 IPSC, Ch3 C4, Ch4 NVG, Ch5 neon, Ch6 dock, Ch7 capital/tank/nuke, Ch8 convoy, Ch9 trench, 5 weapons, gunsmith real stats, 12 skins, settings/9-lang subtitles/difficulty, touch layout, perf overlay. Play: https://tonyyyylau.github.io/TW/godot/
-# BLACK DIRECTIVE: DECADES - Godot Remake Day16 cumulative (20:00 one-shot push)
-Day14 local: subtitle dialogue translated 9 languages (12 lines, voice stays English, speaker colours), touch look-drag finger tracking (button fingers never turn camera, joystick separate), touch-layout direct drag buttons/joystick, perf overlay F3 (FPS/avg+p95 frame ms/draws/prims/objects/render scale/bots) + --test-day14. Software-render measure: range draws861 prims587k, city draws1071 prims535k bots11, ch9 draws1538 prims856k bots11 (llvmpipe FPS1-2, not iPad). Play (Day4 online): https://tonyyyylau.github.io/TW/godot/
-Day13 local: settings (game/subtitle language 9 langs, difficulty Recruit10/Elite50/Veteran100 enemy damage+aggression, sensitivity/ADS, volume, brightness, quality cinematic/balanced/competitive), touch layout customize (move/size/opacity/reset/save, fixed joystick base), pause Esc/P resume/settings/quit, settings persist user://settings.cfg, full-flow auto test --test-day13 all true. Day11: 12 operator skins selectable (Ryan/Anvil/Sparrow/Grix + Tiger/Grey Rain/Blue Digital/Digital Jungle/Sand Viper/Night/Snow/Black Gold, FP sleeve tint follows), per-weapon gunsmith attachments with real effective stats (damage falloff/mag/reload/ADS FOV/recoil/spread/range/move all applied in gameplay), campaign chapter title cards + objective HUD + English dialogue subtitles with speaker colours (Ch2-Ch9). Day9-10: crab-walk sway/slide/perf budget, office+freight maps. Day8 local cumulative (Day4-8): Ch6 Dark Tide night dock + 3 jammer towers + RHIB + Grix, Ch7 Eye of Death capital towers/blue flags/monument + Mammoth-01 tank escort + rust ruins + mushroom cloud, Ch8 Scorched Convoy Raptor roof-gun humvee + tanker + burnt heli wreck (no tanks), Ch9 Overtime Pay Z-trench + craters + gas haze + artillery bunker; five distinct weapon silhouette models MF/MPF/AXF/GF9/PF9; procedural synthesized SFX (per-weapon shots/reload/switch/hit/hurt/objective). Earlier: Ch1 video+playable+aerial, Ch2 IPSC, Ch3 Relay C4 defend, Ch4 Dark Valley rain night + NVG [N/touch] + PEQ laser while firing + searchlight, Ch5 Neon Noose banquet floor + neon signs + objective room, Operators lineup Ryan/Anvil/Sparrow/Grix, 5 weapons MF/MPF/AXF/GF9/PF9 (1-5/Q/touch WEAPON, distinct mag/RPM/damage/reload/ADS FOV, shotgun pellets), gunsmith attachments, multiplayer city/village/range 6v6 same-brain bots.
-Assets: Mint CC0 / ambientCG CC0 / Quaternius CC0 / Poly Haven CC0. Videos by LAU.
-20:00 one-shot push pending LAU single approval. Do not push before 20:00.
+# BLACK DIRECTIVE: DECADES — Godot Day86
+
+Play: https://tonyyyylau.github.io/TW/godot/
+
+One-shot cumulative delivery 2026-12-31 10:00 HKT (Day17–Day86 local batches, not pushed early).
+Nine-chapter campaign skeleton (Ch1 LAU videos + playable segment retained), multiplayer maps
+(city / village / range / office / freight, 6v6 same-brain bots), operators Ryan / Anvil /
+Sparrow / Grix + 12 skins, weapons MF / MPF / AXF / GF9 / PF9, gunsmith, touch controls,
+difficulty, nine languages.
+
+Honest gaps: iPad 60fps NOT proven (headless/llvmpipe only, screenshots show FPS 1 software
+rendering); fingers are not true per-finger C-clamp; 12 skins still share the SWAT body family;
+Ryan skull mask is not yet fine-detailed; some buildings/containers/trench walls still read as
+flat slabs; campaign chapters are playable segments, not the full scripted staging of the old build.
+
+Attribution: SWAT Operator Remastered / FSB Operator by SpatialNeglect (Fab), CC-BY.
+Vehicles & guns by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0.
+Mint / ambientCG / Quaternius / Poly Haven assets CC0. Videos by LAU.
+Some Drive-supplied models: licence not yet verified — verify before commercial release.
+
+Build: index.pck 40,876,912 bytes, MD5 6964268853b944993bd081c368577b37,
+split as index.pck.day86.gz.b64.part0–27; wasm reused from Day4 parts (unchanged).
