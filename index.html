@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>BLACK DIRECTIVE: DECADES</title><style>body{background:#040a06;color:#39ff88;font-family:monospace;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}#s{text-align:center}</style></head><body><div id="s">BLACK DIRECTIVE: DECADES<br><span id="p">Loading… 0%</span></div><script>
 (async()=>{const N=15,p=document.getElementById('p');let parts=[];
-for(let i=0;i<N;i++){const r=await fetch('game-v868.gz.b64.part'+i);if(!r.ok)throw new Error('part'+i+' '+r.status);parts.push(await r.text());p.textContent='Loading… '+Math.round((i+1)/N*80)+'%';}
+for(let i=0;i<N;i++){const r=await fetch('game-v869.gz.b64.part'+i);if(!r.ok)throw new Error('part'+i+' '+r.status);parts.push(await r.text());p.textContent='Loading… '+Math.round((i+1)/N*80)+'%';}
 const b64=parts.join('');parts=null;
 const bin=atob(b64);const bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
 p.textContent='Loading… 90%';
